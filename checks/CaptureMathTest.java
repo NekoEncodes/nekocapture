@@ -8,6 +8,22 @@ public final class CaptureMathTest {
     }
 
     public static void main(String[] args) {
+        check(CaptureMath.previewWidth(1080,2340,.75,true)==1755);
+        check(CaptureMath.previewWidth(1080,2340,.75,false)==1080);
+        check(CaptureMath.previewWidth(1440,1000,.75,true)==1440);
+        check(CaptureMath.previewWidth(1440,1000,.75,false)==750);
+        check(CaptureMath.dragLight(0,10,5)==1);
+        check(CaptureMath.dragLight(0,170,5)==5);
+        check(CaptureMath.dragLight(5,-200,5)==0);
+        check(CaptureMath.dragLight(0,170,1)==0);
+        for (int limit=2;limit<=128;limit++) {
+            int previous = 0;
+            for (int travel=-220;travel<=220;travel++) {
+                int level = CaptureMath.dragLight(limit/2,travel,limit);
+                check(level>=previous && level<=limit);
+                previous = level;
+            }
+        }
         check(CaptureMath.sensorPoint(.25f,.5f,90,false)[1]==.75f);
         check(CaptureMath.sensorPoint(.25f,.5f,270,true)[1]==.75f);
         for (int angle=0;angle<360;angle+=90) {

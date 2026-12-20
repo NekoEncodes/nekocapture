@@ -35,6 +35,19 @@ final class CaptureMath {
         return (int)Math.round(frames*1000d/durationMs);
     }
 
+    static int previewWidth(int width,int height,double aspect,boolean fill) {
+        int fitHeight = fill ? (int)Math.ceil(height*aspect) : (int)Math.floor(height*aspect);
+        return fill ? Math.max(width,fitHeight) : Math.min(width,fitHeight);
+    }
+
+    static int dragLight(int initial,float travelDp,int max) {
+        if (max<=1) return 0;
+        float change = Math.min(1f,Math.max(-1f,travelDp/164f));
+        int delta = Math.round(change*max);
+        if (initial==0 && travelDp>0) delta = Math.max(1,delta);
+        return (int)Math.min(max,Math.max(0L,(long)initial+delta));
+    }
+
     static int torchLevel(int requested, int maximum) {
         if (maximum <= 1) return 0; // Do not send a manual strength key.
         return Math.max(1, Math.min(requested, maximum));

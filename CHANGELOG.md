@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5
+
+- Rebuilt the viewfinder with a full-screen preview, remembered Fit option, mint controls, swipeable modes and compact size and settings panels.
+- Added vertical torch dragging in photo and video with a temporary gauge and retained timeout, thermal checks and device limits.
+- Added a zoom strip, quick front/rear flip and a separate ultrawide fallback where supported. Recording keeps the same camera session.
+- Added checks for preview geometry and brightness gestures.
+
 ## 0.4
 
 - Added first-run setup, app storage, Gallery export and Android folder selection with local recovery on export failure.
