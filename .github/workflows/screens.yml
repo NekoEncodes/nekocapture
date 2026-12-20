@@ -19,9 +19,21 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
           sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" > /tmp/sdk-log
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n neko -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          if [[ ! -f "$ANDROID_AVD_HOME/neko.ini" ]]; then
+            ini=$(find "$HOME" -name neko.ini -print -quit)
+            test -n "$ini"
+            export ANDROID_AVD_HOME="$(dirname "$ini")"
+          fi
+          cat "$ANDROID_AVD_HOME/neko.ini"
+          emulator -list-avds
           emulator -avd neko -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -camera-back virtualscene -no-boot-anim > /tmp/emulator-log 2>&1 &
-          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator-log; exit 1; }
+          pid=$!
+          sleep 8
+          kill -0 "$pid" || { tail -60 /tmp/emulator-log; exit 1; }
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator-log; exit 1; }
           adb shell wm size 720x1560
           adb shell wm density 300
           adb shell input keyevent 82
