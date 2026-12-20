@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8
+
+- Open a GitHub issue draft from Settings → Report a bug. Device and camera details are opt-in. No photos or logs are attached.
+- Add a web bug report template and move the full instructions to the [guide](GUIDE.md).
+
 ## 0.7
 
 - Add a circular recent capture thumbnail and a local photo and video viewer. Move the torch next to zoom.
