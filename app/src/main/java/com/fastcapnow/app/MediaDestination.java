@@ -18,8 +18,10 @@ final class MediaDestination {
     static final String LOCAL = "local", GALLERY = "gallery";
     private final String target;
     private final ContentResolver resolver;
+    private final Context app;
 
     MediaDestination(Context context, SharedPreferences prefs) {
+        app=context.getApplicationContext();
         resolver = context.getContentResolver();
         target = prefs.getString("destination",LOCAL);
     }
@@ -64,7 +66,10 @@ final class MediaDestination {
     }
 
     String publish(File... sources) {
-        if (LOCAL.equals(target)) return "Saved in app folder";
+        if (LOCAL.equals(target)) {
+            RecentMedia.remember(app,sources,null);
+            return "Saved in app folder";
+        }
         List<Uri> created = new ArrayList<>();
         try {
             for (File source : sources) {
@@ -86,8 +91,10 @@ final class MediaDestination {
                     else DocumentsContract.deleteDocument(resolver,uri);
                 } catch (Exception ignored) {}
             }
+            RecentMedia.remember(app,sources,null);
             return "Export failed · original in app folder";
         }
+        RecentMedia.remember(app,sources,created);
         for (File source : sources) source.delete();
         return "Saved to "+label();
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7
+
+- Add a circular recent capture thumbnail and a local photo and video viewer. Move the torch next to zoom.
+- Simplify lens names and stabilization labels. Keep camera IDs and reported modes in Camera info.
+- Combine video resolution and speed. Search same-side cameras and encoders for 60 fps, 8K and compatible HLG video. Check saved MP4 transfer metadata.
+- Add photo HDR scene requests, automatic flash, manual single-flash levels and precapture metering on compatible hardware.
+- Add three color presets and private 3D .cube import with adjustable strength. Save a graded JPEG copy or render a look into SDR video.
+- Add host checks for LUT imports, interpolation and video mode ranking. No new app permissions.
+
 ## 0.6
 
 - Enumerate physical lens IDs, request specific output routes and show camera ID and focal-length feedback.

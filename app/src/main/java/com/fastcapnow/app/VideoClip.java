@@ -10,7 +10,8 @@ import java.io.IOException;
 final class VideoClip {
     private final MediaRecorder recorder = new MediaRecorder();
     private final File file;
-    private Surface input;
+    private Surface input,encoderSurface;
+    private VideoLook renderer;
     private long started;
     private boolean closed;
 
@@ -18,8 +19,8 @@ final class VideoClip {
         file = new File(directory, "NEKO_" + System.currentTimeMillis() + ".mp4");
     }
 
-    void prepare(Size size, int fps, int orientation, boolean audio, boolean hevc, Runnable onFailure)
-            throws IOException {
+    void prepare(Size size, int fps, int orientation, boolean audio, boolean hevc, boolean hdr, Cube lut, int mix, Runnable onFailure)
+            throws Exception {
         if (audio) recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
@@ -27,6 +28,11 @@ final class VideoClip {
         recorder.setVideoFrameRate(fps);
         recorder.setVideoEncodingBitRate(CaptureMath.bitrate(size.getWidth(), size.getHeight(), fps));
         recorder.setVideoEncoder(hevc ? MediaRecorder.VideoEncoder.HEVC : MediaRecorder.VideoEncoder.H264);
+        if (hdr) {
+            int level = size.getWidth()>3840 ? android.media.MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel62 :
+                    android.media.MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel51;
+            recorder.setVideoEncodingProfileLevel(android.media.MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10,level);
+        }
         if (audio) {
             recorder.setAudioChannels(1);
             recorder.setAudioSamplingRate(48000);
@@ -37,7 +43,12 @@ final class VideoClip {
         recorder.setOutputFile(file);
         recorder.setOnErrorListener((r, what, extra) -> onFailure.run());
         recorder.prepare();
-        input = recorder.getSurface();
+        encoderSurface = recorder.getSurface();
+        input = encoderSurface;
+        if (lut!=null && !hdr) {
+            renderer = new VideoLook(onFailure);
+            input = renderer.prepare(encoderSurface,size,lut,mix);
+        }
     }
 
     File file() { return file; }
@@ -62,6 +73,7 @@ final class VideoClip {
 
     void start() {
         recorder.start();
+        if (renderer!=null) renderer.start();
         started = SystemClock.elapsedRealtime();
     }
 
@@ -69,6 +81,7 @@ final class VideoClip {
         if (closed) return false;
         boolean recording = running();
         closed = true;
+        if (renderer!=null) renderer.close();
         boolean saved = false;
         try {
             if (recording) {
@@ -79,7 +92,7 @@ final class VideoClip {
             // A stop before the first key frame can leave an invalid container.
         } finally {
             recorder.release();
-            if (input != null) input.release();
+            if (encoderSurface != null) encoderSurface.release();
             if (!saved) file.delete();
         }
         return saved;

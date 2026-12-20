@@ -90,6 +90,20 @@ final class CaptureMath {
         return Math.min(high, Math.max(low, value));
     }
 
+    // An explicit 8K request must stay 8K. For 60 fps prefer exact size, then Full HD.
+    static int modeScore(int w,int h,int desired,int width,int height,int fps) {
+        boolean same=w==width && h==height;
+        if (w>=7680 && !same) return -1;
+        if (desired==60 && fps!=60) return -1;
+        if (desired!=60 && !same) return -1;
+        if (desired!=60 && fps!=desired && w<7680) return -1;
+        if (same) return fps==desired?1000:fps==30?950:900;
+        if (width==1920 && height==1080) return 700;
+        if (width==3840 && height==2160) return 650;
+        if (width==1280 && height==720) return 600;
+        return width<=3840?300:-1;
+    }
+
     static int bitrate(int width, int height, int fps) {
         long bits = (long) width * height * fps / 5;
         return (int) Math.max(2_000_000L, Math.min(80_000_000L, bits));

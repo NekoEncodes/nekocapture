@@ -30,7 +30,7 @@ final class Stabilizer {
         return false;
     }
 
-    String shortName() { return new String[]{"Steady","EIS","Sync","OIS"}[mode]; }
+    String shortName() { return new String[]{"Steady","Smooth","Live","Lens"}[mode]; }
 
     void apply(CaptureRequest.Builder b) {
         if (digital) b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,

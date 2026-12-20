@@ -16,10 +16,15 @@ import java.util.Map;
 final class VideoModes {
     private final Map<Size, Map<Integer, Range<Integer>>> options = new LinkedHashMap<>();
     private final Map<Size,Long> previews = new LinkedHashMap<>();
-    final boolean hevc;
+    final boolean hevc,hdr;
 
     VideoModes(CameraCharacteristics info, StreamConfigurationMap streams, boolean hevc) {
+        this(info,streams,hevc,false);
+    }
+
+    VideoModes(CameraCharacteristics info, StreamConfigurationMap streams, boolean hevc, boolean hdr) {
         this.hevc = hevc;
+        this.hdr = hdr;
         for (Size size : streams.getOutputSizes(android.view.SurfaceHolder.class))
             previews.put(size,streams.getOutputMinFrameDuration(android.view.SurfaceHolder.class,size));
         Size[] outputs = streams.getOutputSizes(MediaRecorder.class);
@@ -30,6 +35,12 @@ final class VideoModes {
             if (!codec.isEncoder()) continue;
             try {
                 MediaCodecInfo.CodecCapabilities caps = codec.getCapabilitiesForType(hevc ? MediaFormat.MIMETYPE_VIDEO_HEVC : MediaFormat.MIMETYPE_VIDEO_AVC);
+                if (hdr) {
+                    boolean main10=false;
+                    for (MediaCodecInfo.CodecProfileLevel profile:caps.profileLevels)
+                        if (profile.profile==MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10) main10=true;
+                    if (!main10 || !hevc) continue;
+                }
                 for (int format : caps.colorFormats) {
                     if (format == MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface) {
                         encoders.add(caps.getVideoCapabilities());
@@ -42,7 +53,7 @@ final class VideoModes {
         }
         for (Size size : outputs) {
             int w = size.getWidth(), h = size.getHeight();
-            if (w > 3840 || h > 2160 || w < 320) continue;
+            if (w > 7680 || h > 4320 || w < 320) continue;
             long minimum = streams.getOutputMinFrameDuration(MediaRecorder.class, size);
             Map<Integer, Range<Integer>> rates = new LinkedHashMap<>();
             for (int fps : new int[]{30, 24, 25, 60, 15}) {
