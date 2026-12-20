@@ -251,6 +251,7 @@ public class CameraActivity extends Activity {
     private void changeMode(boolean next) {
         if (next==video || !settings.isEnabled()) return;
         rejectedRecordingLenses.clear();
+        previousVideo=null;
         video = next;
         hdr = photoHdr = false;
         flashMode = 0;
@@ -421,6 +422,8 @@ public class CameraActivity extends Activity {
         if (video) {
             LinearLayout formats=row(), rates=row(), actions=row();
             TextView detail=label(13);
+            detail.setSingleLine(false);
+            detail.setMaxLines(2);
             detail.setTextColor(FinderArt.MINT);
             panel.addView(formats,-1,dp(52));
             panel.addView(rates,-1,dp(52));
@@ -442,7 +445,7 @@ public class CameraActivity extends Activity {
                     }
                     for (int n:new int[]{60,30,24}) chip(rates,n+" fps",n==rate,() -> {rate=n; draw();});
                     detail.setText(size+"  ·  "+rate+" fps"+(hdr?"  ·  HDR":"")+
-                            "\nMay switch lenses or codec"+(rate==60 && size.getWidth()<7680?" or size":""));
+                            "\nAuto lens and codec");
                 }
             }
             Selection selection=new Selection();
@@ -830,6 +833,7 @@ public class CameraActivity extends Activity {
     }
 
     private void applySetup() {
+        previousVideo=null;
         hdr=photoHdr=false;
         flashMode=0;
         video = prefs.getBoolean("startVideo",false);
@@ -864,6 +868,7 @@ public class CameraActivity extends Activity {
     private void chooseCodec() {
         choose("MP4 video codec",new String[]{"H.264 · AVC","H.265 · HEVC"},hevc?1:0,i -> {
             if (hdr && i==0) { message("Turn off HDR to use H.264"); return; }
+            previousVideo=null;
             hevc = i==1;
             movieSize = null;
             fps = prefs.getInt("rate",30);
@@ -875,6 +880,8 @@ public class CameraActivity extends Activity {
 
     private final Set<String> triedVideo=new HashSet<>();
     private boolean restoringVideo;
+    private VideoChoice previousVideo;
+    private String lastScan="";
     private boolean retryRecordingLens;
     private final Set<String> rejectedRecordingLenses=new HashSet<>();
 
@@ -882,6 +889,7 @@ public class CameraActivity extends Activity {
         if (!video || clip!=null || session==null) return;
         triedVideo.clear();
         rejectedRecordingLenses.clear();
+        previousVideo=new VideoChoice(selectedId,movieSize,fps,0,movies);
         searchVideo(requested,rate,wantHdr,false);
     }
 
@@ -892,65 +900,88 @@ public class CameraActivity extends Activity {
         enable(false);
         status.setText(retry?"Trying another lens…":"Checking lenses and video formats…");
         Map<String,String> devices=new LinkedHashMap<>(cameras);
-        Set<String> rejected=new HashSet<>(unavailable);
-        rejected.addAll(triedVideo);
+        Set<String> rejected=new HashSet<>(triedVideo);
         String previous=selectedId;
         boolean selfie=front, efficient=hevc;
         CameraManager manager=getSystemService(CameraManager.class);
         scanner.execute(() -> {
-            VideoChoice choice=VideoChoice.find(manager,devices,previous,selfie,efficient,requested,rate,wantHdr,rejected);
+            Map<String,String> reasons=new LinkedHashMap<>();
+            VideoChoice choice=VideoChoice.find(manager,devices,previous,selfie,efficient,requested,rate,wantHdr,rejected,reasons);
             main.post(() -> {
                 if (generation!=token || !active) return;
+                if (!retry) {
+                    StringBuilder report=new StringBuilder(sizeName(requested)+" "+rate+(wantHdr?" HDR":""));
+                    for (Map.Entry<String,String> entry:reasons.entrySet()) {
+                        report.append("\n").append(cameraLabel(entry.getKey())).append(" · ").append(entry.getValue());
+                    }
+                    lastScan=report.toString();
+                }
                 if (choice==null) {
                     if (retry) {
                         triedVideo.clear();
                         rejectedRecordingLenses.clear();
-                        restoringVideo=true;
-                        if (!front && lenses.primary!=null) selectedId=lenses.primary;
-                        resetLens();
-                        fps=30;
-                        movieSize=new Size(1920,1080);
-                        prefs.edit().putInt("rate",30).apply();
-                        message("Camera rejected that mode · returning to standard video");
-                        restart();
+                        VideoChoice prior=previousVideo;
+                        previousVideo=null;
+                        if (prior!=null && cameras.containsKey(prior.camera) &&
+                                cameras.get(prior.camera).startsWith("Front")==selfie &&
+                                (!prior.size.equals(requested) || prior.fps!=rate || prior.modes.hdr!=wantHdr)) {
+                            restoringVideo=true;
+                            useVideo(prior);
+                            message("Camera rejected "+sizeName(requested)+" "+rate+" · restored "+sizeName(movieSize)+" "+fps);
+                            restart();
+                        } else {
+                            if (session==null) fail();
+                            else { enable(true); status.setText(""); }
+                            message("Camera rejected "+sizeName(requested)+" "+rate+" · choose another mode");
+                        }
                         return;
                     }
+                    previousVideo=null;
                     enable(true);
                     status.setText("");
                     String goal=sizeName(requested)+" · "+rate+" fps"+(wantHdr?" · HDR":"");
-                    new android.app.AlertDialog.Builder(this).setTitle(goal)
-                        .setMessage("No compatible "+(selfie?"front":"rear")+" camera reported this combination. "+
-                                "Your current settings are unchanged. "+
-                                (wantHdr?"Try SDR or 1080p at 30 fps.":"Some modes may only be available in the stock camera."))
-                        .setPositiveButton("OK",null).show();
+                    android.app.AlertDialog.Builder alert=new android.app.AlertDialog.Builder(this)
+                        .setTitle(goal+" unavailable")
+                        .setMessage("No matching "+(selfie?"front":"rear")+" camera and encoder found. Keeping "+
+                                sizeName(movieSize)+" at "+fps+" fps. See Camera info for lens details.")
+                        .setNegativeButton("Keep current",null);
+                    if (requested.equals(new Size(3840,2160)) && rate==60) {
+                        alert.setPositiveButton("Try 4K 30",(d,i) -> selectVideo(requested,30,wantHdr))
+                             .setNeutralButton("Try 1080p 60",(d,i) -> selectVideo(new Size(1920,1080),60,wantHdr));
+                    }
+                    alert.show();
                     return;
                 }
-                if (!choice.camera.equals(previous)) resetLens();
-                selectedId=choice.camera;
-                movies=choice.modes;
-                movieSize=choice.size;
-                fps=choice.fps;
-                hdr=wantHdr;
-                hevc=movies.hevc;
-                prefs.edit().putInt("rate",fps).putBoolean("hevc",hevc)
-                        .putString("movie."+selectedId+"."+hevc,movieSize.toString()).apply();
-                message(cameraLabel(selectedId)+" · "+sizeName(movieSize)+" · "+fps+" fps · "+codecName()+
-                        (hdr?" · HDR requested":""));
+                useVideo(choice);
                 restart();
             });
         });
     }
 
+    private void useVideo(VideoChoice choice) {
+        if (!choice.camera.equals(selectedId)) {
+            VideoChoice prior=previousVideo;
+            resetLens();
+            previousVideo=prior;
+        }
+        selectedId=choice.camera;
+        movies=choice.modes;
+        movieSize=choice.size;
+        fps=choice.fps;
+        hdr=movies.hdr;
+        hevc=movies.hevc;
+    }
+
     private void loadMovies(android.hardware.camera2.params.StreamConfigurationMap map) {
-        if (movies == null || movies.hevc!=hevc || movies.hdr!=hdr) movies = new VideoModes(info,map,hevc,hdr);
+        if (movies == null || movies.hevc!=hevc || movies.hdr!=hdr) movies = new VideoModes(selectedId,info,map,hevc,hdr);
         if (hdr && movies.sizes().isEmpty()) {
             hdr=false;
-            movies=new VideoModes(info,map,hevc);
+            movies=new VideoModes(selectedId,info,map,hevc);
             message("HDR unavailable · using standard video");
         }
         if (movies.sizes().isEmpty() && hevc) {
             hevc = false;
-            movies = new VideoModes(info,map,false);
+            movies = new VideoModes(selectedId,info,map,false);
             message("H.265 unavailable on this camera · trying H.264");
         }
         if (movies.sizes().isEmpty()) {
@@ -962,12 +993,10 @@ public class CameraActivity extends Activity {
         if (movieSize==null) {
             String last = prefs.getString("movie."+selectedId+"."+hevc,"");
             for (Size size : movies.sizes()) if (size.toString().equals(last)) movieSize = size;
-            Size match = movies.bestFor(fps,movieSize);
-            if (match!=null) movieSize = match;
+            if (movieSize==null) movieSize=movies.bestFor(fps);
         }
         if (!movies.sizes().contains(movieSize)) movieSize = movies.preferred();
         configureMovie();
-        prefs.edit().putString("movie."+selectedId+"."+hevc,movieSize.toString()).apply();
     }
 
     private Button settings;
@@ -1306,6 +1335,7 @@ public class CameraActivity extends Activity {
             "\n\nTorch levels are device-defined steps. The phone controls the LED driver."+
             "\n\n"+(video ? codecName()+" MP4   ·   "+movieSize+"   ·   "+movies.range(movieSize,fps)+" fps"
                     : "JPEG   ·   "+selectedSize+"\nRAW   ·   "+(raw!=null ? "Available" : "Unavailable"))+"\n\nLast video · "+(lastClip.isEmpty()?"None yet":lastClip);
+        if (!lastScan.isEmpty()) details+="\n\nLast video search · "+lastScan;
         new android.app.AlertDialog.Builder(this).setTitle("Camera info")
             .setMessage(details).setPositiveButton("Close",null).show();
     }
@@ -1325,8 +1355,8 @@ public class CameraActivity extends Activity {
             clock.setText(time+"   ·   "+space+" free");
             boolean low = free <= CaptureMath.RESERVE;
             clock.setTextColor(low ? 0xffff8080 : 0xffc5ccd6);
-            if (video && movieSize != null) {
-                int bitrate = CaptureMath.bitrate(movieSize.getWidth(),movieSize.getHeight(),fps);
+            if (video && movieSize != null && movies!=null) {
+                int bitrate = movies.bitrate(movieSize,fps);
                 long left = CaptureMath.remaining(free,bitrate,audio());
                 String label = recording() ? "● REC "+CaptureMath.duration(clip.elapsed()) :
                         codecName()+"  ·  "+(audio() ? "Mic on" : "Silent");
@@ -1346,9 +1376,7 @@ public class CameraActivity extends Activity {
         String[] labels = new String[choices.size()];
         for (int i=0;i<labels.length;i++) labels[i] = choices.get(i).toString().replace("x"," × ");
         choose("Video resolution",labels,choices.indexOf(movieSize),i -> {
-            movieSize = choices.get(i);
-            fps = prefs.getInt("rate",30);
-            restart();
+            selectVideo(choices.get(i),fps,hdr);
         });
     }
 
@@ -1376,7 +1404,7 @@ public class CameraActivity extends Activity {
         try {
             VideoClip current = new VideoClip(dir);
             clip = current;
-            current.prepare(movieSize,fps,fileRotation(),audio(),hevc,hdr,activeLook(),looks.strength,() -> {
+            current.prepare(movieSize,fps,movies.bitrate(movieSize,fps),fileRotation(),audio(),hevc,hdr,activeLook(),looks.strength,() -> {
                 if (clip == current) endVideo("Recorder error");
             });
             session.close();
@@ -1405,14 +1433,14 @@ public class CameraActivity extends Activity {
         boolean saved = current.finish();
         if (started && !saved) message("Clip could not be saved");
         if (saved) {
+            previousVideo=null;
             MediaDestination output = new MediaDestination(this,prefs);
             boolean checkHdr=hdr;
             message("Finalizing MP4…");
             writer.execute(() -> {
-                int average = current.averageFps();
+                String stats = current.savedStats();
                 String color=checkHdr ? VideoChoice.colorTag(current.file()) : "";
-                String label = output.publish(current.file())+color+
-                        (average>0 ? " · "+average+" fps average" : " · frame rate unknown");
+                String label = output.publish(current.file())+color+stats;
                 main.post(() -> {
                     gallery.refresh();
                     lastClip = label;
@@ -1593,6 +1621,7 @@ public class CameraActivity extends Activity {
     }
 
     private void resetLens() {
+        previousVideo=null;
         hdr=photoHdr=false;
         flashMode=0;
         singleLevel=heldLevel=1;
@@ -1888,6 +1917,15 @@ public class CameraActivity extends Activity {
                     session = value;
                     triedVideo.clear();
                     restoringVideo=false;
+                    if (video && clip==null && !retryRecordingLens) {
+                        android.content.SharedPreferences.Editor edit=prefs.edit().putString("movie."+selectedId+"."+hevc,movieSize.toString());
+                        if (previousVideo!=null) {
+                            edit.putInt("rate",fps).putBoolean("hevc",hevc);
+                            message(cameraLabel(selectedId)+" · "+sizeName(movieSize)+" · "+
+                                    (movies.range(movieSize,fps).getLower()<fps ? "up to " : "")+fps+" fps · "+codecName());
+                        }
+                        edit.apply();
+                    }
                     prefs.edit().putString("lens",selectedId).apply();
                     repeat();
                     if (generation!=token || isFinishing()) return;

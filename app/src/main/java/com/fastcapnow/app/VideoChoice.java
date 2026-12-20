@@ -28,21 +28,45 @@ final class VideoChoice {
     }
 
     static VideoChoice find(CameraManager manager,Map<String,String> cameras,String current,boolean front,
-            boolean preferHevc,Size requested,int requestedRate,boolean hdr,Set<String> rejected) {
+            boolean preferHevc,Size requested,int requestedRate,boolean hdr,Set<String> rejected,
+            Map<String,String> reasons) {
         VideoChoice best=null;
         for (String id:cameras.keySet()) {
             if (cameras.get(id).startsWith("Front")!=front || rejected.contains(id)) continue;
             try {
                 CameraCharacteristics c=manager.getCameraCharacteristics(id);
-                if (hdr && !hdrSupported(c)) continue;
+                if (hdr && !hdrSupported(c)) {
+                    reasons.put(id,"No HLG video");
+                    continue;
+                }
+                android.hardware.camera2.params.StreamConfigurationMap map=c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                Size[] outputs=map.getOutputSizes(MediaRecorder.class);
+                if (outputs==null || !Arrays.asList(outputs).contains(requested)) {
+                    reasons.put(id,"Size unavailable");
+                    continue;
+                }
+                boolean advertised=false;
+                for (android.util.Range<Integer> range:c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))
+                    if (range.getUpper()==requestedRate) advertised=true;
+                if (!advertised) {
+                    reasons.put(id,"No "+requestedRate+" fps range");
+                    continue;
+                }
+                boolean fast=CaptureMath.supportsFps(map.getOutputMinFrameDuration(MediaRecorder.class,requested),requestedRate);
+                reasons.put(id,fast?"No matching encoder":"Recorder timing too slow");
                 for (boolean efficient:new boolean[]{true,false}) {
                     if (hdr && !efficient) continue;
-                    VideoModes modes=new VideoModes(c,c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP),efficient,hdr);
+                    VideoModes modes=new VideoModes(id,c,map,efficient,hdr);
+                    if (modes.preview(requested,requestedRate)==null) {
+                        reasons.put(id,"Preview timing too slow");
+                        break;
+                    }
                     for (Size size:modes.sizes()) {
                         for (int fps:modes.rates(size)) {
                             int score=CaptureMath.modeScore(requested.getWidth(),requested.getHeight(),requestedRate,
                                     size.getWidth(),size.getHeight(),fps);
                             if (score<0) continue;
+                            reasons.put(id,modes.range(size,fps).getLower()==fps?"Fixed rate":"Variable rate");
                             if (id.equals(current)) score+=12;
                             if (c.getPhysicalCameraIds().size()>1) score+=5;
                             if (preferHevc==efficient) score+=3;
@@ -52,7 +76,7 @@ final class VideoChoice {
                     }
                 }
             } catch (CameraAccessException | RuntimeException unavailable) {
-                // Try the other cameras exposed on this side.
+                reasons.put(id,"Camera details unavailable");
             }
         }
         return best;

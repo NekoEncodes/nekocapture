@@ -2,6 +2,8 @@ package com.fastcapnow.app;
 
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.CamcorderProfile;
+import android.media.EncoderProfiles;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
@@ -16,13 +18,36 @@ import java.util.Map;
 final class VideoModes {
     private final Map<Size, Map<Integer, Range<Integer>>> options = new LinkedHashMap<>();
     private final Map<Size,Long> previews = new LinkedHashMap<>();
+    private final Map<Size,Map<Integer,Integer>> bitrates = new LinkedHashMap<>();
     final boolean hevc,hdr;
 
-    VideoModes(CameraCharacteristics info, StreamConfigurationMap streams, boolean hevc) {
-        this(info,streams,hevc,false);
+    int bitrate(Size size,int fps) {
+        Map<Integer,Integer> rates=bitrates.get(size);
+        return rates!=null && rates.containsKey(fps) ? rates.get(fps) :
+                CaptureMath.bitrate(size.getWidth(),size.getHeight(),fps);
     }
 
-    VideoModes(CameraCharacteristics info, StreamConfigurationMap streams, boolean hevc, boolean hdr) {
+    // Consult the exact recorder profile when the generic stream timing is conservative.
+    private static boolean hasUhd60(String id,boolean hevc) {
+        if (android.os.Build.VERSION.SDK_INT<31) return false;
+        try {
+            EncoderProfiles profiles=CamcorderProfile.getAll(id,CamcorderProfile.QUALITY_2160P);
+            int codec=hevc ? MediaRecorder.VideoEncoder.HEVC : MediaRecorder.VideoEncoder.H264;
+            if (profiles!=null) for (EncoderProfiles.VideoProfile profile:profiles.getVideoProfiles()) {
+                if (profile.getWidth()==3840 && profile.getHeight()==2160 &&
+                        profile.getFrameRate()==60 && profile.getCodec()==codec) return true;
+            }
+        } catch (RuntimeException ignored) {
+            // Some physical camera IDs have no recorder profile.
+        }
+        return false;
+    }
+
+    VideoModes(String id,CameraCharacteristics info, StreamConfigurationMap streams, boolean hevc) {
+        this(id,info,streams,hevc,false);
+    }
+
+    VideoModes(String id,CameraCharacteristics info, StreamConfigurationMap streams, boolean hevc, boolean hdr) {
         this.hevc = hevc;
         this.hdr = hdr;
         for (Size size : streams.getOutputSizes(android.view.SurfaceHolder.class))
@@ -57,16 +82,19 @@ final class VideoModes {
             long minimum = streams.getOutputMinFrameDuration(MediaRecorder.class, size);
             Map<Integer, Range<Integer>> rates = new LinkedHashMap<>();
             for (int fps : new int[]{30, 24, 25, 60, 15}) {
-                if (!CaptureMath.supportsFps(minimum,fps) || preview(size,fps)==null) continue;
                 Range<Integer> best = null;
                 for (Range<Integer> range : ranges) {
                     if (range.getUpper() == fps && (best == null || range.getLower() > best.getLower()))
                         best = range;
                 }
-                if (best == null) continue;
+                if (best == null || preview(size,fps)==null) continue;
+                if (!CaptureMath.supportsFps(minimum,fps) &&
+                        !(w==3840 && h==2160 && fps==60 && !hdr && hasUhd60(id,hevc))) continue;
+
                 for (MediaCodecInfo.VideoCapabilities encoder : encoders) {
-                    if (encoder.areSizeAndRateSupported(w, h, fps)
-                            && encoder.getBitrateRange().contains(CaptureMath.bitrate(w,h,fps))) {
+                    if (encoder.areSizeAndRateSupported(w, h, fps)) {
+                        int bits=encoder.getBitrateRange().clamp(CaptureMath.bitrate(w,h,fps));
+                        bitrates.computeIfAbsent(size,key -> new LinkedHashMap<>()).put(fps,bits);
                         rates.put(fps, best);
                         break;
                     }
@@ -95,8 +123,7 @@ final class VideoModes {
         return best;
     }
 
-    Size bestFor(int fps,Size preferred) {
-        if (preferred!=null && options.containsKey(preferred) && rates(preferred).contains(fps)) return preferred;
+    Size bestFor(int fps) {
         Size fallback = null;
         for (Size size : sizes()) {
             if (!rates(size).contains(fps)) continue;
