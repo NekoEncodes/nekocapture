@@ -99,7 +99,10 @@ jobs:
               time.sleep(5)
               shot('photo')
               touch(360,96)
+              assert tap('^Dusk$'), 'LUT preset missing'
               shot('looks')
+              assert tap('^Mono$'), 'Mono missing'
+              shot('mono')
               back()
               time.sleep(2)
               touch(360,178)

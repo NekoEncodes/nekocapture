@@ -2,7 +2,7 @@
 
 An offline Android camera with adjustable light for close-ups and low-light video.
 
-**[Download the 0.11 APK](downloads/nekoCapture-0.11.apk?raw=true)** · [Guide](GUIDE.md) · [What’s new](CHANGELOG.md) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+**[Download the 0.12 APK](downloads/nekoCapture-0.12.apk?raw=true)** · [Guide](GUIDE.md) · [What’s new](CHANGELOG.md) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 Android 9+ · Test build · No ads, tracking or internet permission
 
@@ -14,6 +14,6 @@ Android 9+ · Test build · No ads, tracking or internet permission
 
 <p align="center"><em>nekoCapture 0.11 on the Android 15 emulator. Camera options vary by device.</em></p>
 
-**Slide the bolt** to dim the light. Choose **Flash** to keep it on through a photo. **Tap the shutter** for a photo or **hold** for RAW + JPEG. Pinch to zoom. Tap **Looks** for color presets and custom LUTs.
+**Slide the bolt** to dim the light. Choose **Flash** to keep it on through a photo. **Tap the shutter** for a photo or **hold** for RAW + JPEG. Pinch to zoom. Tap **Looks** for a full-screen LUT preview. Hold the image to see the original.
 
 Neko tests on a Galaxy S26 Ultra. RAW, light levels, lenses and video modes vary by phone.

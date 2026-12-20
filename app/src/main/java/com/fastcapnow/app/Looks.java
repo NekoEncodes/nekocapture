@@ -106,86 +106,195 @@ final class Looks {
     }
 
     private final class Panel {
+        final Dialog dialog=new Dialog(host,android.R.style.Theme_Material_NoActionBar);
         final ImageView image=new ImageView(host);
+        final ImageView overlay=new ImageView(host);
         final TextView caption=new TextView(host);
-        final int[] pixels=new int[320*240];
-        final Bitmap before=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);
-        final Bitmap after=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);
+        final Button[] presets=new Button[tables.length];
+        final SeekBar amount=new SeekBar(host);
+        final int mint=0xff94f4d0;
         int choice=selected, mix=strength;
-        boolean ready;
+        Bitmap original;
+        boolean comparing, rendering;
+
+
+        int dp(int value) { return Math.round(value*host.getResources().getDisplayMetrics().density); }
+
+        Button button(String title,View.OnClickListener action) {
+            Button b=new Button(host,null,android.R.attr.borderlessButtonStyle);
+            b.setText(title);
+            b.setTextColor(mint);
+            b.setAllCaps(false);
+            b.setTextSize(15);
+            b.setPadding(dp(12),0,dp(12),0);
+            b.setMinWidth(dp(48));
+            b.setMinimumWidth(dp(48));
+            b.setOnClickListener(action);
+            return b;
+        }
+
+        LinearLayout row(LinearLayout parent) {
+            LinearLayout line=new LinearLayout(host);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(dp(8),0,dp(8),0);
+            parent.addView(line,-1,-2);
+            return line;
+        }
 
         Panel(SurfaceView view,int rotation,boolean video) {
             LinearLayout col=new LinearLayout(host);
             col.setOrientation(LinearLayout.VERTICAL);
-            int pad=(int)(host.getResources().getDisplayMetrics().density*16);
-            col.setPadding(pad,pad, pad,0);
-            image.setRotation(rotation);
-            if (rotation%180!=0) { image.setScaleX(.7f); image.setScaleY(.7f); }
-            image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            col.addView(image,-1,pad*10);
+            col.setBackgroundColor(0xff0b1014);
+            col.setFitsSystemWindows(true);
+            LinearLayout header=row(col);
+            header.addView(button("Cancel",v -> dialog.dismiss()));
+            TextView title=new TextView(host);
+            title.setText("3D LUT");
+            title.setTextSize(18);
+            title.setGravity(Gravity.CENTER);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setTextColor(Color.WHITE);
+            header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+            header.addView(button("Apply",v -> {
+                selected=choice;
+                strength=mix;
+                persist();
+                refresh.run();
+                dialog.dismiss();
+            }));
+
+            image.setBackgroundColor(Color.BLACK);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setContentDescription("LUT preview. Hold to see the original.");
+            FrameLayout preview=new FrameLayout(host);
+            overlay.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            preview.addView(image,-1,-1);
+            preview.addView(overlay,-1,-1);
+            col.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
             image.setOnTouchListener((v,event) -> {
                 int action=event.getActionMasked();
-                if (action==MotionEvent.ACTION_DOWN) image.setImageBitmap(before);
-                if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) image.setImageBitmap(after);
+                if (action==MotionEvent.ACTION_DOWN) comparing=true;
+                if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) comparing=false;
+                display();
                 return true;
             });
-            Spinner spinner=new Spinner(host);
-            String[] choices=tables[4]==null ? java.util.Arrays.copyOf(names,4) : names;
-            spinner.setAdapter(new ArrayAdapter<>(host,android.R.layout.simple_spinner_dropdown_item,choices));
-            spinner.setSelection(choice);
-            col.addView(spinner,-1,pad*3);
-            col.addView(caption);
-            caption.setTextColor(0xff94f4d0);
-            SeekBar amount=new SeekBar(host);
+
+            LinearLayout tools=row(col);
+            caption.setTextColor(mint);
+            caption.setTextSize(15);
+            caption.setPadding(dp(8),0,0,0);
+            tools.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+            tools.addView(button("Import .cube",v -> {
+                try {
+                    host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),PICK);
+                    dialog.dismiss();
+                } catch (ActivityNotFoundException missing) { toast("No file picker available"); }
+            }));
             amount.setMax(100);
             amount.setProgress(mix);
             amount.setContentDescription("LUT strength");
-            col.addView(amount,-1,pad*3);
+            amount.setProgressTintList(android.content.res.ColorStateList.valueOf(mint));
+            amount.setThumbTintList(android.content.res.ColorStateList.valueOf(mint));
+            col.addView(amount,-1,dp(48));
+
+            HorizontalScrollView scroll=new HorizontalScrollView(host);
+            scroll.setFillViewport(true);
+            scroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout strip=new LinearLayout(host);
+            strip.setPadding(dp(8),0,dp(8),0);
+            scroll.addView(strip);
+            col.addView(scroll,-1,-2);
+            for (int i=0;i<names.length;i++) {
+                if (i==4 && tables[i]==null) continue;
+                final int index=i;
+                presets[i]=button(names[i],v -> { choice=index; update(); });
+                LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(-2,dp(48),1);
+                cell.setMargins(dp(2),0,dp(2),0);
+                strip.addView(presets[i],cell);
+            }
             TextView note=new TextView(host);
-            note.setText("Hold the sample to compare. Import replaces Custom. "+
-                    (video?"The look is baked into one SDR video.":"Keeps the original and saves a graded JPEG."));
-            col.addView(note);
-            ScrollView scroll=new ScrollView(host);
-            scroll.addView(col);
-            spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                public void onNothingSelected(AdapterView<?> parent) {}
-                public void onItemSelected(AdapterView<?> parent,View v,int i,long id) { choice=i; draw(); }
-            });
+            note.setText("Hold preview for original  ·  "+(video?"One graded SDR video":"Original + graded JPEG"));
+            note.setTextColor(0xffc1cbd0);
+            note.setTextSize(13);
+            note.setGravity(Gravity.CENTER);
+            note.setPadding(dp(8),dp(10),dp(8),dp(14));
+            col.addView(note,-1,-2);
             amount.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 public void onStartTrackingTouch(SeekBar bar) {}
                 public void onStopTrackingTouch(SeekBar bar) {}
-                public void onProgressChanged(SeekBar bar,int n,boolean user) { mix=n; draw(); }
+                public void onProgressChanged(SeekBar bar,int n,boolean user) { mix=n; display(); }
             });
-            new AlertDialog.Builder(host).setTitle("Looks · 3D LUT").setView(scroll)
-                .setNegativeButton("Cancel",null)
-                .setNeutralButton("Import .cube",(d,i) -> {
-                    try {
-                        host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),PICK);
-                    } catch (ActivityNotFoundException missing) { toast("No file picker available"); }
-                }).setPositiveButton("Apply",(d,i) -> {
-                    selected=choice; strength=mix; persist(); refresh.run();
-                }).show();
-            draw();
+            dialog.setContentView(col);
+            dialog.show();
+            dialog.getWindow().setLayout(-1,-1);
+            update();
+            if (presets[choice]!=null) scroll.post(() -> scroll.scrollTo(presets[choice].getLeft()-dp(8),0));
             try {
-                PixelCopy.request(view,before,result -> {
-                    if (result==PixelCopy.SUCCESS) {
-                        before.getPixels(pixels,0,320,0,0,320,240);
-                        ready=true;
-                        draw();
-                    } else image.setVisibility(View.GONE);
+                Rect frame=view.getHolder().getSurfaceFrame();
+                int w=frame.width(),h=frame.height();
+                int edge=Math.max(w,h);
+                if (w<=0 || h<=0) { unavailable(); return; }
+                float scale=Math.min(1f,1024f/edge);
+                Bitmap sample=Bitmap.createBitmap(Math.max(1,Math.round(w*scale)),
+                        Math.max(1,Math.round(h*scale)),Bitmap.Config.ARGB_8888);
+                PixelCopy.request(view,sample,result -> {
+                    if (!dialog.isShowing()) return;
+                    if (result!=PixelCopy.SUCCESS) { unavailable(); return; }
+                    Matrix transform=new Matrix();
+                    transform.setRotate(rotation);
+                    original=Bitmap.createBitmap(sample,0,0,sample.getWidth(),sample.getHeight(),transform,true);
+                    image.setImageBitmap(original);
+                    render();
                 },new Handler(Looper.getMainLooper()));
-            } catch (RuntimeException error) { image.setVisibility(View.GONE); }
+            } catch (RuntimeException error) { unavailable(); }
         }
 
-        void draw() {
-            caption.setText(choice==0?"Original":"Strength   "+mix+"%");
-            if (!ready) return;
-            int[] copy=pixels.clone();
-            if (choice!=0) for (int i=0;i<copy.length;i++) copy[i]=tables[choice].apply(copy[i],mix);
-            after.setPixels(copy,0,320,0,0,320,240);
-            image.setImageBitmap(after);
-            image.invalidate();
+        void unavailable() {
+            toast("Preview unavailable · reopen Looks when the camera is ready");
+            dialog.dismiss();
+        }
+
+        void update() {
+            for (int i=0;i<presets.length;i++) {
+                Button b=presets[i];
+                if (b==null) continue;
+                android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
+                pill.setCornerRadius(dp(24));
+                pill.setColor(i==choice ? mint : 0xff20282e);
+                b.setBackground(pill);
+                b.setSelected(i==choice);
+                b.setTextColor(i==choice ? 0xff0b1917 : Color.WHITE);
+            }
+            render();
+        }
+
+        void display() {
+            caption.setText(comparing || choice==0 ? "Original" : names[choice]+"  ·  "+mix+"%");
+            overlay.setAlpha(comparing || choice==0 ? 0f : mix/100f);
+        }
+
+        // Grade once per preset. The compositor handles strength and hold-to-compare.
+        void render() {
+            overlay.setImageDrawable(null);
+            display();
+            if (original==null || choice==0 || rendering || worker.isShutdown()) return;
+            rendering=true;
+            Cube cube=tables[choice];
+            worker.execute(() -> {
+                int w=original.getWidth(),h=original.getHeight();
+                int[] pixels=new int[w*h];
+                original.getPixels(pixels,0,w,0,0,w,h);
+                for (int i=0;i<pixels.length;i++) pixels[i]=cube.apply(pixels[i],100);
+                Bitmap result=Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);
+                host.runOnUiThread(() -> {
+                    rendering=false;
+                    if (!dialog.isShowing()) return;
+                    if (tables[choice]!=cube) { render(); return; }
+                    overlay.setImageBitmap(result);
+                    display();
+                });
+            });
         }
     }
 

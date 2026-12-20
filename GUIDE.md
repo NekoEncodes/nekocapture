@@ -1,27 +1,27 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.11](downloads/nekoCapture-0.11.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.12](downloads/nekoCapture-0.12.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 ## Install or update
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.11 download uses the same package and signing certificate as the earlier 0.1 through 0.10 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.11.apk`.
+The 0.12 download uses the same package and signing certificate as the earlier 0.1 through 0.11 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.12.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.11.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.12.apk` and compare the SHA-256 digest.
 
 ```text
-88914dff712b0f050105241d8f3212a7779765f8b83f4b961620892f76724073
+d1970f6c1719739519812374bf809dbb7754bc070b0be575c5365bc5fc18cb09
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.11.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.12.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
-Screenshots show nekoCapture 0.11 on the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
+Screenshots show nekoCapture 0.12 on the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
@@ -111,9 +111,11 @@ The search checks regular Camera2 frame rate ranges, preview and recorder timing
 
 <a href="screenshots/looks.webp"><img src="screenshots/looks.webp" width="242" alt="Select a preset or import a .cube file, adjust the slider and tap Apply."></a>
 
-*Select a preset or import a .cube file, adjust the slider and tap Apply.*
+*Hold the image to see the original. Release to see the look again.*
 
-Tap **Looks**, choose Amber, Dusk, Mono or **Import .cube**, set strength and tap **Apply**. Import activates the table and replaces the single Custom slot after validation. Use **Off** to disable it. The selection applies across Photo and Video. The panel previews one frame. Hold that sample to compare it with the original. The live finder stays ungraded.
+Tap **Looks** to open a full-screen preview of one camera frame. Select **Amber**, **Dusk**, **Mono** or an imported **Custom** LUT. Slide to adjust strength and tap **Apply** to use it in Photo and Video. **Cancel** discards adjustments. Choose **Off** and tap **Apply** to disable the look.
+
+**Import .cube** opens the file picker. A valid import replaces the Custom slot and activates it immediately. Reopen Looks to adjust strength. The preview preserves the camera frame’s proportions and uses up to 1,024 pixels on its long edge. The live viewfinder stays ungraded.
 
 - **Photos** retain the full original JPEG and any paired RAW. A separate `_LUT.jpg` copy uses trilinear interpolation. Large images are downsampled for the copy to keep processing near or below 16 MP. The copy has limited metadata.
 - **Standard-range video** bakes the look into one MP4 using OpenGL ES 3 and an external camera texture. No original video is saved alongside it. High resolutions or speeds may overload the GPU or fail to configure. Try 1080p at 30 fps first.
@@ -214,7 +216,7 @@ Host checks cover routing, light limits, timers, bitrate, storage estimates, vid
 5. Test Gallery and a chosen folder with JPEG, DNG and MP4. Reopen the app to check the saved destination. Test an unavailable folder and verify local recovery.
 6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
 7. Compare Auto, Flash at low and medium levels, Pulse and Torch on a stationary object. Check that switching to HDR disables photo lighting.
-8. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
+8. Open Looks, compare Dusk and Mono, drag strength to both ends, and hold the preview to see the original. Check Cancel and Apply. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
 9. Start at 1080p 60. Select 4K 60 and check for an exact match or an explicit choice. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.
 
 [Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.
