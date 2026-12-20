@@ -21,7 +21,7 @@ Run `apksigner verify --print-certs nekoCapture-0.12.apk` with Android SDK Build
 
 </details>
 
-Screenshots show nekoCapture 0.12 on the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
+Screenshots show the Android 15 emulator. The successful RAW example is from 0.11. The other screens show 0.12. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
@@ -111,9 +111,13 @@ The search checks regular Camera2 frame rate ranges, preview and recorder timing
 
 ## Looks and LUTs
 
-<a href="screenshots/looks.webp"><img src="screenshots/looks.webp" width="242" alt="Select a preset or import a .cube file, adjust the slider and tap Apply."></a>
+<p align="center">
+<a href="screenshots/looks.webp"><img src="screenshots/looks.webp" width="31%" alt="Full-screen Dusk preview at 80 percent"></a>
+<a href="screenshots/mono.webp"><img src="screenshots/mono.webp" width="31%" alt="Mono at 80 percent on the same frame"></a>
+<a href="screenshots/original.webp"><img src="screenshots/original.webp" width="31%" alt="Holding the Mono preview shows the original colors"></a>
+</p>
 
-*Hold the image to see the original. Release to see the look again.*
+*Dusk, Mono and the original. Hold the image to see the original. Release to see the look again.*
 
 Tap **Looks** to open a full-screen preview of one camera frame. Select **Amber**, **Dusk**, **Mono** or an imported **Custom** LUT. Slide to adjust strength and tap **Apply** to use it in Photo and Video. **Cancel** discards adjustments. Choose **Off** and tap **Apply** to disable the look.
 
