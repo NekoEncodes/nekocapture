@@ -60,7 +60,14 @@ public final class CubeTest {
         check(parse(large.toString()).apply(0xff123456,100)==0xffff0000);
         int exact=CaptureMath.modeScore(3840,2160,60,3840,2160,60);
         int fallback=CaptureMath.modeScore(3840,2160,60,1920,1080,60);
-        check(exact>fallback+50 && fallback>0);
+        check(exact>0 && fallback<0);
+        for (int w:new int[]{1280,1920,3840,7680})
+            for (int other:new int[]{1280,1920,3840,7680})
+                for (int rate:new int[]{24,30,60})
+                    for (int actual:new int[]{24,30,60})
+                        check((CaptureMath.modeScore(w,w*9/16,rate,other,other*9/16,actual)>0) ==
+                                (w==other && rate==actual));
+        check(CaptureMath.modeScore(3840,2160,60,3840,1920,60)<0);
         check(CaptureMath.modeScore(3840,2160,60,3840,2160,30)<0);
         check(CaptureMath.modeScore(7680,4320,30,3840,2160,30)<0);
         check(CaptureMath.modeScore(7680,4320,30,7680,4320,30)>0);

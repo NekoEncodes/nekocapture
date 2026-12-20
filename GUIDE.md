@@ -1,23 +1,23 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.9](downloads/nekoCapture-0.9.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.10](downloads/nekoCapture-0.10.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 ## Install or update
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.9 download uses the same package and signing certificate as the earlier 0.1 through 0.8 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.9.apk`.
+The 0.10 download uses the same package and signing certificate as the earlier 0.1 through 0.9 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.10.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.9.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.10.apk` and compare the SHA-256 digest.
 
 ```text
-d7264b4870f1e73021e3476378debb37421b72ff6219b48fb43d5165b60649c8
+aefd2c0f8e7543fa8f5d5f11ce1cf224ac15e5f912653fade04327747e7d6f2f
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.9.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.10.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
@@ -81,11 +81,11 @@ Tap **Steady** or the active mode at the top of Video before pressing REC. Optio
 ## Video size, 60 fps and 8K
 
 1. Open **Video** and tap the size and speed button. Pick **8K**, **4K**, **1080p** or **720p** and **60**, **30** or **24 fps**, then **Apply**. **All sizes** lists resolutions on the active camera. Settings also offers a format preference.
-2. The app searches cameras on the same side of the phone and checks H.264 and H.265. For 60 fps it favors the requested size, then 1080p. A fixed 60 fps range is preferred over a variable range at the same size. Check the selected size and lens before recording. A change may reopen the camera and turn off the torch.
-3. Selecting **8K** from 60 fps starts at 30 fps. The app requires 7680 × 4320 and may choose another supported speed. Explicit 8K at 60 requires both. A missing match leaves the current preview in place. If a selected camera rejects a demanding session, the app can retry another lens or reset to standard video. Recording always needs a shutter press.
-4. Record a short clip in good light. **Up to** means the camera offers a variable range. Check **Settings → Camera info → Last video** for a measured average when frame count and duration are available.
+2. For **4K 60**, the app looks for **3840 × 2160 at 60 fps** across lenses on the same side and both codecs. It prefers fixed 60 fps. **Up to** means the phone can slow down. Switching lenses turns off the torch.
+3. If no combination matches, the app keeps your current mode. Tap **Try 4K 30** to keep the detail or **Try 1080p 60** to keep the motion smooth. For 8K, the picker starts at 30 if you were using 60. Check both selections before tapping Apply.
+4. Record for at least five seconds in good light. Open **Settings → Camera info → Last video** to check the saved MP4 dimensions and average fps when available. **Last video search** lists what each camera reported. If recording fails, try turning off Looks and stabilization and test again.
 
-The app checks regular [Camera2 target ranges](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#CONTROL_AE_TARGET_FPS_RANGE), preview and recorder timings, encoder limits and bitrate. It sets the target during session creation and capture. Private vendor modes and constrained high-speed sessions are outside this build.
+The search checks regular Camera2 frame rate ranges, preview and recorder timings, and encoder limits. On Android 12 and later, a matching camera profile can also qualify standard-range 4K 60 when generic recorder timing is slower. The app still needs a 60 fps camera range, preview and encoder. A camera can reject a session even after those checks. Vendor-only modes and constrained high-speed sessions are outside this build.
 
 ## HDR
 
@@ -196,6 +196,6 @@ Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains 
 6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
 7. Compare Auto, Flash at low and medium levels, Pulse and Torch on a stationary object. Check that switching to HDR disables photo lighting.
 8. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
-9. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.
+9. Start at 1080p 60. Select 4K 60 and check for an exact match or an explicit choice. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.
 
 [Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.

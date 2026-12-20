@@ -19,14 +19,14 @@ final class VideoClip {
         file = new File(directory, "NEKO_" + System.currentTimeMillis() + ".mp4");
     }
 
-    void prepare(Size size, int fps, int orientation, boolean audio, boolean hevc, boolean hdr, Cube lut, int mix, Runnable onFailure)
+    void prepare(Size size, int fps, int bitrate, int orientation, boolean audio, boolean hevc, boolean hdr, Cube lut, int mix, Runnable onFailure)
             throws Exception {
         if (audio) recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
         recorder.setVideoSize(size.getWidth(), size.getHeight());
         recorder.setVideoFrameRate(fps);
-        recorder.setVideoEncodingBitRate(CaptureMath.bitrate(size.getWidth(), size.getHeight(), fps));
+        recorder.setVideoEncodingBitRate(bitrate);
         recorder.setVideoEncoder(hevc ? MediaRecorder.VideoEncoder.HEVC : MediaRecorder.VideoEncoder.H264);
         if (hdr) {
             int level = size.getWidth()>3840 ? android.media.MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel62 :
@@ -53,18 +53,24 @@ final class VideoClip {
 
     File file() { return file; }
 
-    int averageFps() {
+    String savedStats() {
         android.media.MediaMetadataRetriever metadata = new android.media.MediaMetadataRetriever();
+        String size="";
         try {
             metadata.setDataSource(file.getPath());
+            String width=metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+            String height=metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+            if (width!=null && height!=null) size=" · "+width+"×"+height;
             String count = metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT);
             String time = metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
-            return CaptureMath.measuredFps(Long.parseLong(count),Long.parseLong(time));
+            int average=CaptureMath.measuredFps(Long.parseLong(count),Long.parseLong(time));
+            if (average>0) return size+" · "+average+" fps average";
         } catch (RuntimeException unavailable) {
-            return 0;
+            // Keep the dimensions even when the frame count is absent.
         } finally {
             try { metadata.release(); } catch (Exception ignored) {}
         }
+        return size+" · frame rate unknown";
     }
 
     Surface surface() { return input; }

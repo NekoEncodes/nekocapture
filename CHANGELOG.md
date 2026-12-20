@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10
+
+- Fixed the video picker silently substituting 1080p 60 for 4K 60. A different resolution or rate requires a new choice.
+- Check the camera’s 4K recording profile and adjust bitrate to the encoder’s range. Prefer fixed 60 fps when available.
+- Added per-lens search results and saved video dimensions to Camera info. Galaxy S26 Ultra recording still needs a device test.
+
 ## 0.9
 
 - Open the phone's gallery from the circular thumbnail. Remove the internal viewer.
