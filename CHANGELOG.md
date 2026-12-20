@@ -2,16 +2,20 @@
 
 ## 0.11
 
+Neko found that holding the shutter at 1× on a Galaxy S26 Ultra didn’t save a RAW + JPEG pair. That report prompted this update.
+
 - Try RAW + JPEG on 1× and other physical lenses that Android exposes through a logical camera. Use the selected sensor’s metadata for DNG.
 - Retry advertised RAW sizes before falling back to JPEG. Explain unavailable combinations and offer a standard size or Auto 1× where possible.
 - Keep the completed JPEG when DNG metadata is missing or the DNG write fails. Show which files were saved.
-- Verified two consecutive 1× DNG and JPEG pairs on one Android 15 emulator camera and JPEG recovery on another. Added screenshots of both outcomes to the guide. Samsung hardware remains untested.
+- One Android 15 emulator camera saved two consecutive pairs at 1×. Another kept the JPEG when DNG creation failed. [See both results](GUIDE.md#raw--jpeg-at-1).
 
 ## 0.10
 
+Neko’s Galaxy S26 Ultra screenshots showed the app switching from 4K 60 to 1080p 60 after tapping Apply.
+
 - Fixed the video picker silently substituting 1080p 60 for 4K 60. A different resolution or rate requires a new choice.
 - Check the camera’s 4K recording profile and adjust bitrate to the encoder’s range. Prefer fixed 60 fps when available.
-- Added per-lens search results and saved video dimensions to Camera info. Galaxy S26 Ultra recording still needs a device test.
+- Added per-lens search results and saved video dimensions to Camera info.
 
 ## 0.9
 

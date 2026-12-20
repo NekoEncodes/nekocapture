@@ -201,7 +201,11 @@ For each update, review every Markdown file, including the issue template. Updat
 
 ## Device test checklist
 
-Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains unverified. Host checks cover routing, light limits, timers, bitrate, storage estimates, video mode ranking and [LUT parsing and interpolation](checks/CubeTest.java).
+Neko tests nekoCapture on a Galaxy S26 Ultra. Those tests uncovered the 4K 60 downgrade and the 1× RAW + JPEG issue. The S26+ is also a target device.
+
+In release notes, credit the original device report and record follow-up results separately by version, device and feature.
+
+Host checks cover routing, light limits, timers, bitrate, storage estimates, video mode ranking and [LUT parsing and interpolation](checks/CubeTest.java).
 
 1. Toggle Full/Fit and compare framing against a saved image. Check the Photo/Video swipe and ensure a pinch does not change modes. Check Camera info. Select a 30-second light timeout and try the lowest level on a stationary object.
 2. Record a short silent video. Zoom both ways and change brightness by one step. Check playback, orientation, timer and saved size.

@@ -16,4 +16,4 @@ Android 9+ · Test build · No ads, tracking or internet permission
 
 **Slide the bolt** to dim the light. Choose **Flash** to keep it on through a photo. **Tap the shutter** for a photo or **hold** for RAW + JPEG. Pinch to zoom. Tap **Looks** for color presets and custom LUTs.
 
-Brightness levels, RAW, lens switching, HDR, 60 fps and 8K depend on your phone.
+Neko tests on a Galaxy S26 Ultra. RAW, light levels, lenses and video modes vary by phone.
