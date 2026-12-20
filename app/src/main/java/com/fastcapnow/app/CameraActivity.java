@@ -2452,7 +2452,11 @@ public class CameraActivity extends Activity {
                         dng.writeImage(out,sensor);
                     } catch (IOException | RuntimeException e) {
                         negative.delete();
-                        rawError="Could not write DNG.";
+                        rawError=e instanceof IllegalStateException ? "Incomplete RAW metadata." :
+                                e instanceof IOException ? "DNG write failed. Check storage." :
+                                "Camera rejected the DNG data.";
+                        if (Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk_gphone"))
+                            android.util.Log.w("NekoRaw","Emulator DNG failure",e);
                     }
                 }
                 return pair && rawError==null ? new File[]{photo,negative} : new File[]{photo};

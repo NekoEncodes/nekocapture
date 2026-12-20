@@ -14,14 +14,14 @@ The 0.11 download uses the same package and signing certificate as the earlier 0
 Run `sha256sum nekoCapture-0.11.apk` and compare the SHA-256 digest.
 
 ```text
-d6abcbade3fd2864f699f33c3b5ae9762d7a66f694aea6e8a2f0981642f344bf
+88914dff712b0f050105241d8f3212a7779765f8b83f4b961620892f76724073
 ```
 
 Run `apksigner verify --print-certs nekoCapture-0.11.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
-Screenshots show the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
+Screenshots show nekoCapture 0.11 on the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
