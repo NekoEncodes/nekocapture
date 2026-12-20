@@ -1,0 +1,100 @@
+name: Capture Android screens
+on:
+  push:
+    branches: [docs/camera-screens]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Launch Android and capture the UI
+        run: |
+          set -eu
+          mkdir -p screens
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" > /tmp/sdk-log
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n neko -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          if [[ ! -f "$ANDROID_AVD_HOME/neko.ini" ]]; then
+            ini=$(find "$HOME" -name neko.ini -print -quit)
+            test -n "$ini"
+            export ANDROID_AVD_HOME="$(dirname "$ini")"
+          fi
+          cat "$ANDROID_AVD_HOME/neko.ini"
+          emulator -list-avds
+          emulator -avd neko -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -camera-back virtualscene -no-boot-anim > /tmp/emulator-log 2>&1 &
+          pid=$!
+          sleep 8
+          kill -0 "$pid" || { tail -60 /tmp/emulator-log; exit 1; }
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator-log; exit 1; }
+          adb shell wm size 720x1560
+          adb shell wm density 300
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install -g downloads/nekoCapture-0.7.apk
+          adb shell am start -W -n com.fastcapnow.app/.CameraActivity
+          sleep 6
+          python3 - <<'PY'
+          import subprocess as sp, time, re, xml.etree.ElementTree as ET
+          def adb(*args):
+              return sp.check_output(['adb',*map(str,args)],timeout=22)
+          def shot(name):
+              time.sleep(2)
+              open('screens/'+name+'.png','wb').write(adb('exec-out','screencap','-p'))
+          def tap(pattern):
+              for _ in range(3):
+                  adb('shell','uiautomator','dump','/sdcard/window.xml')
+                  tree=ET.fromstring(adb('exec-out','cat','/sdcard/window.xml'))
+                  names=[]
+                  for e in tree.iter('node'):
+                      label=e.get('text','')+' '+e.get('content-desc','')
+                      names.append(label)
+                      if re.search(pattern,label.strip(),re.I) and e.get('enabled')=='true':
+                          x,y,r,b=map(int,re.findall(r'\d+',e.get('bounds')))
+                          adb('shell','input','tap',(x+r)//2,(y+b)//2)
+                          time.sleep(2)
+                          return True
+                  print(pattern,names)
+                  time.sleep(2)
+              return False
+          def back():
+              adb('shell','input','keyevent',4)
+              time.sleep(1)
+          shot('setup')
+          if tap('keep current|apply'):
+              time.sleep(3)
+              tap('Take photo')
+              time.sleep(4)
+              shot('photo')
+              if tap('Color looks|^Looks'):
+                  shot('looks')
+                  back()
+              if tap('Photo resolution'):
+                  shot('sizes')
+                  back()
+              if tap('Video mode|^VIDEO$'):
+                  time.sleep(3)
+                  shot('video')
+                  if tap('frames per second|Capture size'):
+                      shot('quality')
+                      back()
+              if tap('^Settings'):
+                  shot('settings')
+          PY
+      - if: always()
+        run: adb logcat -d -s AndroidRuntime:E | tail -50 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neko-screens
+          path: screens/*.png
+          retention-days: 2
