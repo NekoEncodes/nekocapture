@@ -1,50 +1,79 @@
 # nekoCapture
 
-A minimal Android camera app with a **live slider to control rear flash brightness** — so close-ups and low-light shots don't get blown out white.
+A small, offline Android camera for close-ups and low-light photos. Adjust the rear light while you frame the shot, then tap for JPEG or hold for RAW + JPEG.
 
-Built for **Samsung Galaxy S26 Ultra / S26+** (Camera2 `LEVEL_3` required for dimming). Other devices fall back to normal on/off flash.
+**[Download nekoCapture 0.2 for Android](https://github.com/NekoEncodes/nekocapture/raw/04e1fde3db584ad4a9a17c1010beb09d21402c42/downloads/nekoCapture-0.2.apk)** · [What's new](CHANGELOG.md) · [Camera source](app/src/main/java/com/fastcapnow/app/CameraActivity.java)
 
-## No tracking. No ads. No nonsense.
+Android 9+ · Portrait orientation · Rear cameras · Debug build
 
-- 🚫 **No ads** — none, ever
-- 🚫 **No analytics or telemetry** — the app does not phone home
-- 🚫 **No accounts, no sign-in, no cloud**
-- 🚫 **No internet permission** — the app literally cannot send data anywhere, even if it wanted to
-- 🚫 **No third-party SDKs** — no Firebase, no Crashlytics, no AdMob
-- 📁 **Photos never leave your device** — saved only to the app's local folder
+## Install or update
 
-If you want to verify, the source is right here. The `AndroidManifest.xml` has no `INTERNET` permission.
+Open the downloaded APK on your phone, choose Install or Update, then grant camera access. The 0.2 download uses the same signing certificate as the original 0.1 debug APK. If Android reports a signature conflict, back up your photos before removing any installed version.
 
-## What it does
+To install from a computer with ADB, run `adb install -r nekoCapture-0.2.apk`.
 
-- 📸 **Live flash brightness slider** — pick a level from 1 to max, shoot at that brightness
-- 🖼️ **One-tap photo capture** — JPEG by default, saved to `Android/data/com.fastcapnow.app/files/Pictures/`
-- 🧪 **Long-press for RAW + JPEG** — saves a `.dng` and a `.jpg` with matching filenames
-- 🎯 **Auto everything else** — AE and AF stay automatic; no manual ISO/shutter/white balance
-- 🚫 **No gallery, no settings screen, no clutter** — just preview, slider, shutter
+<details>
+<summary>Verify the APK</summary>
 
-## What it doesn't do
+SHA-256 for the 0.2 download
 
-- ❌ Video recording (planned)
-- ❌ Night Mode / multi-frame stacking / HDR
-- ❌ Portrait mode, zoom lens switching, 200MP mode
-- ❌ Gallery integration — files live in the app's external files folder
-- ❌ Work on non-flagship Samsung devices with dimmed flash (the slider hides itself)
+```text
+df16e2baff1f66d64dfc88b6db52d47231005f2dcc18caf2403ec434a4d1cd90
+```
 
-## Device support
+Run `sha256sum nekoCapture-0.2.apk` and compare the result. The signature was verified during packaging. This build is intended for testing.
 
-| Device | Dim flash | RAW | Notes |
-|---|---|---|---|
-| Galaxy S26 Ultra | ✅ Expected | ✅ Expected | Primary target |
-| Galaxy S26+ | ✅ Expected | ✅ Expected | Same Camera2 tier |
-| Galaxy S25 / S24 / S23 Ultra | ⚠️ Unverified | ⚠️ Unverified | May work, not tested |
-| A-series / older models | ❌ No | ❌ No | Slider hides, basic flash only |
+</details>
 
-The app checks `FLASH_INFO_STRENGTH_MAXIMUM_LEVEL` at startup. If it's `1`, dimming is unsupported and the slider is hidden — no crashes, no fake promises.
+## Take a photo
 
-## Install
+| Control | What it does |
+| --- | --- |
+| **MP** | Pick a JPEG resolution by megapixels and exact pixel dimensions. Changing size resets the light. |
+| **Lens** | Switch between rear cameras Android exposes separately. Switching resets resolution, zoom and light. |
+| **×** | Choose a supported zoom preset on Android 11+. The phone may switch lenses automatically or crop digitally. |
+| **Light** | Toggle continuous illumination. On supported Android 15+ cameras, drag the slider to change brightness. |
+| **Tap shutter** | Save a JPEG at the selected resolution. |
+| **Hold shutter** | Save a DNG and JPEG with matching names when RAW is available. The MP setting only affects JPEG. |
 
-Download the latest `app-debug.apk` from [Releases](../../releases) and sideload it:
+Exposure is automatic. Continuous autofocus is used when available. The app requests the same torch level during preview and capture.
 
-```bash
-adb install app-debug.apk
+## Find your photos
+
+Photos stay in the app's Pictures folder and do not appear automatically in your gallery. Some file managers restrict access to Android/data.
+
+**Copy your photos before uninstalling or clearing app data.** With USB debugging enabled and your computer authorized, run
+
+```sh
+adb pull /sdcard/Android/data/com.fastcapnow.app/files/Pictures/ ./nekoCapture-photos/
+```
+
+## Camera support
+
+The Galaxy S26 Ultra and S26+ are the primary targets. Physical device testing is pending. Available controls depend on what each camera exposes through Camera2.
+
+- A missing Lens button means only one rear camera is independently accessible. Check the zoom menu for other fields of view.
+- The slider requires adjustable torch strength in capture requests. Cameras with basic torch support retain the on/off button.
+- The MP menu lists standard and high-resolution JPEG sizes advertised by the selected camera. Access to 50 MP or 200 MP modes is device-dependent.
+- If a camera rejects simultaneous RAW and JPEG capture, the app retries with JPEG only. If the camera becomes unavailable, tap the status message to retry with defaults.
+
+## Privacy
+
+The [manifest](app/src/main/AndroidManifest.xml) requests only camera permission. The app has no internet permission, ads, analytics, accounts, cloud uploads or third-party runtime SDKs. Android backup is disabled.
+
+## Build from source
+
+Use JDK 17, Android SDK 35 and Gradle 8.11.1. From the repository root, run
+
+```sh
+gradle assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The [Android APK workflow](.github/workflows/android.yml) also builds a debug APK. Successful [Actions runs](https://github.com/NekoEncodes/nekocapture/actions/workflows/android.yml) provide a zipped artifact named `nekoCapture`. Local and CI builds may use different signing keys, so they may require a separate installation.
+
+## Help test nekoCapture
+
+Try two JPEG sizes and check saved dimensions. Compare preview and capture framing across lenses and zoom presets. Check DNG orientation, light brightness and whether the light turns off when leaving the app.
+
+[Report an issue](https://github.com/NekoEncodes/nekocapture/issues) with your phone model, Android version, camera ID, resolution and steps to reproduce.
