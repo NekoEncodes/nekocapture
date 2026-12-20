@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12
+
+Neko reported that the Galaxy S26 Ultra picker only offered 12M.
+
+- Search across lenses for native photo sizes, including 50M and 200M. Check maximum-resolution streams on routed cameras and additional Ultra HDR JPEG sizes. Show the limits Android reports and offer a shortcut to the phone’s camera when a size is missing.
+
+- Replaced the small 3D LUT sample with a full-screen editor. The preview preserves the frame’s proportions and uses up to 1,024 pixels on the long edge.
+- Tap a preset, drag the strength slider and hold the image to compare with the original. The app processes each chosen look in the background.
+
 ## 0.11
 
 Neko found that holding the shutter at 1× on a Galaxy S26 Ultra didn’t save a RAW + JPEG pair. That report prompted this update.

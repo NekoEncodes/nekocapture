@@ -459,11 +459,16 @@ public class CameraActivity extends Activity {
         } else {
             LinearLayout megapixels=row(), options=row(), actions=row();
             panel.addView(megapixels,-1,dp(52));
-            for (Size size : photoModes.quick(selectedSize)) {
-                String badge = PhotoModes.badge(size);
+            Map<String,PhotoModes> catalog=photoCatalog();
+            List<PhotoModes.Option> choices=PhotoModes.quick(catalog,selectedId,selectedSize);
+            Set<Integer> offered=new HashSet<>();
+            for (PhotoModes.Option option:choices) {
+                Size size=option.size;
+                offered.add(PhotoModes.mp(size));
+                String badge=PhotoModes.badge(size);
                 chip(megapixels,badge,badge.equals(PhotoModes.badge(selectedSize)),() -> {
                     dialog.dismiss();
-                    if (generation==token) selectPhotoSize(size);
+                    if (generation==token) selectPhotoOption(option);
                 });
             }
             Set<String> used=new HashSet<>();
@@ -483,9 +488,19 @@ public class CameraActivity extends Activity {
             details.setTextColor(FinderArt.MINT);
             details.setText(selectedSize+"  ·  "+megapixels(selectedSize));
             panel.addView(details,-1,dp(34));
+            if (!front && (!offered.contains(50) || !offered.contains(200))) {
+                String missing=offered.contains(50) ? "200M" : offered.contains(200) ? "50M" : "50M or 200M";
+                Button why=key("Why no "+missing+"?","Camera resolution limits",v -> {
+                    dialog.dismiss();
+                    if (generation==token) explainSizes(catalog,missing);
+                });
+                why.setTextColor(FinderArt.MINT);
+                why.setBackgroundColor(Color.TRANSPARENT);
+                panel.addView(why,-1,dp(44));
+            }
             panel.addView(actions,-1,dp(48));
             chip(actions,"All sizes",false,() -> { dialog.dismiss(); if (token==generation) chooseSize(); });
-            chip(actions,"All lenses",false,() -> { dialog.dismiss(); if (token==generation) findSensorSizes(); });
+            chip(actions,"All lenses",false,() -> { dialog.dismiss(); if (token==generation) findSensorSizes(catalog); });
             chip(actions,"Done",false,dialog::dismiss);
         }
         dialog.setContentView(panel);
@@ -727,26 +742,66 @@ public class CameraActivity extends Activity {
         restart();
     }
 
-    private void findSensorSizes() {
-        List<String> ids = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-        List<Size> maximums = new ArrayList<>();
-        CameraManager manager = getSystemService(CameraManager.class);
-        for (String id : cameras.keySet()) {
+    private Map<String,PhotoModes> photoCatalog() {
+        Map<String,PhotoModes> catalog=new LinkedHashMap<>();
+        catalog.put(selectedId,photoModes);
+        CameraManager manager=getSystemService(CameraManager.class);
+        for (boolean routed:new boolean[]{false,true}) for (String id:cameras.keySet()) {
+            if (id.equals(selectedId) || cameras.get(id).startsWith("Front")!=front ||
+                    lenses.parents.containsKey(id)!=routed) continue;
             try {
-                PhotoModes modes = new PhotoModes(manager.getCameraCharacteristics(id),!lenses.parents.containsKey(id));
-                Size best = modes.sizes.get(0);
-                ids.add(id);
-                maximums.add(best);
-                labels.add(cameraLabel(id)+"\n"+megapixels(best)+"  ·  "+best+
-                        (modes.maximumOnly.contains(best)?"  ·  Max sensor":""));
-            } catch (CameraAccessException | RuntimeException ignored) {}
+                CameraCharacteristics sensor=manager.getCameraCharacteristics(id);
+                CameraCharacteristics device=routed ? manager.getCameraCharacteristics(lenses.parents.get(id)) : sensor;
+                catalog.put(id,new PhotoModes(sensor,device));
+            } catch (CameraAccessException | RuntimeException ignored) {
+                // A disconnected module must not hide the active lens's choices.
+            }
         }
-        choose("Largest reported JPEG per camera",labels.toArray(new String[0]),-1,i -> {
-            selectedId = ids.get(i);
+        return catalog;
+    }
+
+    private void selectPhotoOption(PhotoModes.Option option) {
+        if (!selectedId.equals(option.id)) {
+            selectedId=option.id;
             resetLens();
-            selectPhotoSize(maximums.get(i));
-        });
+            message("Switching to "+cameraLabel(selectedId)+" · "+PhotoModes.badge(option.size));
+        }
+        selectPhotoSize(option.size);
+    }
+
+    private void findSensorSizes(Map<String,PhotoModes> catalog) {
+        List<String> labels=new ArrayList<>();
+        List<PhotoModes.Option> options=new ArrayList<>();
+        for (Map.Entry<String,PhotoModes> entry:catalog.entrySet()) {
+            Set<Integer> seen=new HashSet<>();
+            for (Size size:entry.getValue().sizes) {
+                int mp=PhotoModes.mp(size);
+                if ((!seen.isEmpty() && mp<12) || !seen.add(mp)) continue;
+                PhotoModes.Option option=new PhotoModes.Option(entry.getKey(),size,entry.getValue());
+                options.add(option);
+                labels.add(cameraLabel(option.id)+" · "+megapixels(size)+"\n"+size+option.kind);
+            }
+        }
+        choose("Photo sizes by lens",labels.toArray(new String[0]),-1,i -> selectPhotoOption(options.get(i)));
+    }
+
+    private void explainSizes(Map<String,PhotoModes> catalog,String missing) {
+        StringBuilder text=new StringBuilder("Android didn’t list "+missing+
+                " JPEG capture for these lenses. Largest reported sizes\n");
+        for (Map.Entry<String,PhotoModes> entry:catalog.entrySet()) {
+            Size best=entry.getValue().sizes.get(0);
+            text.append("\n").append(cameraLabel(entry.getKey())).append(" · ").append(megapixels(best));
+        }
+        text.append("\n\nYour phone’s camera app may offer more modes. Choose the resolution there. Its own save settings apply.");
+        new android.app.AlertDialog.Builder(this).setTitle("Photo resolution").setMessage(text)
+                .setNegativeButton("Close",null)
+                .setPositiveButton("Open camera app",(d,i) -> {
+                    try {
+                        startActivity(new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA));
+                    } catch (android.content.ActivityNotFoundException | SecurityException e) {
+                        message("Open your phone’s Camera app directly");
+                    }
+                }).show();
     }
 
     private CaptureResult sensorResult(TotalCaptureResult result) {
@@ -789,7 +844,7 @@ public class CameraActivity extends Activity {
         if (maxPixels || (!video && photoModes!=null && selectedSize!=null &&
                 !selectedSize.equals(photoModes.normalDefault))) {
             maxPixels = false;
-            message("Size rejected · restoring standard JPEG");
+            message("Camera rejected "+PhotoModes.badge(selectedSize)+" · restoring "+PhotoModes.badge(photoModes.normalDefault));
             selectPhotoSize(photoModes.normalDefault);
             return true;
         }
@@ -1784,7 +1839,7 @@ public class CameraActivity extends Activity {
     private static long area(Size s) { return (long)s.getWidth()*s.getHeight(); }
 
     private ImageReader reader(Size size,int format) {
-        ImageReader reader = ImageReader.newInstance(size.getWidth(),size.getHeight(),format,maxPixels || softwareJpeg ? 1 : 2);
+        ImageReader reader = ImageReader.newInstance(size.getWidth(),size.getHeight(),format,maxPixels || softwareJpeg || area(size)>32000000L ? 1 : 2);
         int token = generation;
         reader.setOnImageAvailableListener(source -> {
             if (generation != token || (source != jpeg && source != raw)) return;
@@ -1835,7 +1890,7 @@ public class CameraActivity extends Activity {
             if (video) loadMovies(map);
             if (!video) {
                 resolution.setContentDescription("Photo resolution");
-                photoModes = new PhotoModes(info,physicalId==null);
+                photoModes = new PhotoModes(info,physicalId==null ? info : manager.getCameraCharacteristics(id));
                 sizes.clear();
                 sizes.addAll(photoModes.sizes);
                 if (selectedSize==null) {
@@ -1846,7 +1901,9 @@ public class CameraActivity extends Activity {
                 maxPixels = photoModes.maximumOnly.contains(selectedSize);
                 resolution.setText(PhotoModes.badge(selectedSize));
                 softwareJpeg = physicalId!=null && yuvRoutes.contains(routeKey());
-                jpeg = reader(selectedSize,softwareJpeg ? ImageFormat.YUV_420_888 : ImageFormat.JPEG);
+                int format=softwareJpeg ? ImageFormat.YUV_420_888 :
+                        photoModes.recoveryJpeg.contains(selectedSize) ? ImageFormat.JPEG_R : ImageFormat.JPEG;
+                jpeg = reader(selectedSize,format);
                 prepareRaw(map);
             }
             configureZoom();
@@ -2359,7 +2416,7 @@ public class CameraActivity extends Activity {
         Shot(boolean pair) { this.pair = pair; }
 
         boolean accept(Image image) {
-            if ((image.getFormat()==ImageFormat.JPEG || image.getFormat()==ImageFormat.YUV_420_888) && jpg==null) jpg = image;
+            if ((image.getFormat()==ImageFormat.JPEG || image.getFormat()==ImageFormat.JPEG_R || image.getFormat()==ImageFormat.YUV_420_888) && jpg==null) jpg = image;
             else if (pair && image.getFormat()==ImageFormat.RAW_SENSOR && sensor==null) sensor = image;
             else return false;
             return true;

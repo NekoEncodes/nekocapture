@@ -1,27 +1,27 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.11](downloads/nekoCapture-0.11.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.12](downloads/nekoCapture-0.12.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 ## Install or update
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.11 download uses the same package and signing certificate as the earlier 0.1 through 0.10 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.11.apk`.
+The 0.12 download uses the same package and signing certificate as the earlier 0.1 through 0.11 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.12.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.11.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.12.apk` and compare the SHA-256 digest.
 
 ```text
-88914dff712b0f050105241d8f3212a7779765f8b83f4b961620892f76724073
+7fe9ee0a140964aba35e59d79707ac7d64c92516980419bdf9aae2f8a3bd77f1
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.11.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.12.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
-Screenshots show nekoCapture 0.11 on the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
+Screenshots show the Android 15 emulator. The successful RAW example is from 0.11. The other screens show 0.12. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
@@ -61,9 +61,11 @@ Changing cameras reopens the preview and resets the torch. Select your camera be
 
 *Tap the MP badge to see available sizes. Select All lenses to compare cameras.*
 
-Tap the MP badge for up to four quick resolution choices and aspect ratios. **All sizes** lists exact dimensions. **All lenses** lists the largest reported JPEG on each camera and lets you select it.
+Tap the MP badge in Photo. The quick row prioritizes the current size and **200M**, **50M** and **12M** when Android lists them. A tap can switch lenses. **All sizes** lists exact dimensions on this lens. **All lenses** compares large sizes on the same side of the phone.
 
-The app checks standard and high-resolution JPEG sizes, plus the maximum sensor pixel mode where exposed on Android 12+ for independently opened devices. It requests maximum pixel mode only for the still output. Labels such as 12M, 50M or 200M describe approximate megapixels. The app does not enlarge photos to invent a missing sensor mode. Maximum-only sensor modes still require JPEG only.
+If a high-resolution mode is missing, tap **Why no 50M or 200M?** to see each lens’s largest reported JPEG. **Open camera app** launches your phone’s camera separately. Select the size there and use that app’s save settings. In nekoCapture, check **Settings → Camera info → Last photo** for the saved dimensions.
+
+The app checks standard and high-resolution JPEG sizes, maximum sensor mode on Android 12+ including routed lenses when supported, and additional Ultra HDR JPEG sizes on Android 14+. It requests maximum pixel mode only for the still output. Labels such as 12M, 50M or 200M describe approximate megapixels. The app does not enlarge photos to invent a missing sensor mode. Maximum-only sensor modes still require JPEG only.
 
 ## RAW + JPEG at 1×
 
@@ -109,11 +111,17 @@ The search checks regular Camera2 frame rate ranges, preview and recorder timing
 
 ## Looks and LUTs
 
-<a href="screenshots/looks.webp"><img src="screenshots/looks.webp" width="242" alt="Select a preset or import a .cube file, adjust the slider and tap Apply."></a>
+<p align="center">
+<a href="screenshots/looks.webp"><img src="screenshots/looks.webp" width="31%" alt="Full-screen Dusk preview at 80 percent"></a>
+<a href="screenshots/mono.webp"><img src="screenshots/mono.webp" width="31%" alt="Mono at 80 percent on the same frame"></a>
+<a href="screenshots/original.webp"><img src="screenshots/original.webp" width="31%" alt="Holding the Mono preview shows the original colors"></a>
+</p>
 
-*Select a preset or import a .cube file, adjust the slider and tap Apply.*
+*Dusk, Mono and the original. Hold the image to see the original. Release to see the look again.*
 
-Tap **Looks**, choose Amber, Dusk, Mono or **Import .cube**, set strength and tap **Apply**. Import activates the table and replaces the single Custom slot after validation. Use **Off** to disable it. The selection applies across Photo and Video. The panel previews one frame. Hold that sample to compare it with the original. The live finder stays ungraded.
+Tap **Looks** to open a full-screen preview of one camera frame. Select **Amber**, **Dusk**, **Mono** or an imported **Custom** LUT. Slide to adjust strength and tap **Apply** to use it in Photo and Video. **Cancel** discards adjustments. Choose **Off** and tap **Apply** to disable the look.
+
+**Import .cube** opens the file picker. A valid import replaces the Custom slot and activates it immediately. Reopen Looks to adjust strength. The preview preserves the camera frame’s proportions and uses up to 1,024 pixels on its long edge. The live viewfinder stays ungraded.
 
 - **Photos** retain the full original JPEG and any paired RAW. A separate `_LUT.jpg` copy uses trilinear interpolation. Large images are downsampled for the copy to keep processing near or below 16 MP. The copy has limited metadata.
 - **Standard-range video** bakes the look into one MP4 using OpenGL ES 3 and an external camera texture. No original video is saved alongside it. High resolutions or speeds may overload the GPU or fail to configure. Try 1080p at 30 fps first.
@@ -210,11 +218,11 @@ Host checks cover routing, light limits, timers, bitrate, storage estimates, vid
 1. Toggle Full/Fit and compare framing against a saved image. Check the Photo/Video swipe and ensure a pinch does not change modes. Check Camera info. Select a 30-second light timeout and try the lowest level on a stationary object.
 2. Record a short silent video. Zoom both ways and change brightness by one step. Check playback, orientation, timer and saved size.
 3. Check timeout during recording, then stop. Confirm the light is off after leaving the app. Test microphone denial and a separate opt-in clip.
-4. Hold at 1× and verify the matching JPEG and DNG open correctly. Compare the 1× lens with Auto. Test a JPEG-only mode, the Try button where available, and a normal tap after a rejected pair.
+4. Compare the 12M, 50M and 200M options with Last photo where available. Check the missing-size explanation on a limited camera. Hold at 1× and verify the matching JPEG and DNG open correctly. Compare the 1× lens with Auto. Test a JPEG-only mode, the Try button where available, and a normal tap after a rejected pair.
 5. Test Gallery and a chosen folder with JPEG, DNG and MP4. Reopen the app to check the saved destination. Test an unavailable folder and verify local recovery.
 6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
 7. Compare Auto, Flash at low and medium levels, Pulse and Torch on a stationary object. Check that switching to HDR disables photo lighting.
-8. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
+8. Open Looks, compare Dusk and Mono, drag strength to both ends, and hold the preview to see the original. Check Cancel and Apply. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
 9. Start at 1080p 60. Select 4K 60 and check for an exact match or an explicit choice. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.
 
 [Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.

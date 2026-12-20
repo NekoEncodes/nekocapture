@@ -42,6 +42,10 @@ public final class CaptureMathTest {
         check(CaptureMath.megapixelBadge(8160L*6120)==50);
         check(CaptureMath.megapixelBadge(16320L*12240)==200);
         check(CaptureMath.megapixelBadge(8000L*6000)==48);
+        check(CaptureMath.photoPriority(200,12)>CaptureMath.photoPriority(48,12));
+        check(CaptureMath.photoPriority(50,12)>CaptureMath.photoPriority(37,12));
+        check(CaptureMath.photoPriority(12,200)>CaptureMath.photoPriority(108,200));
+        check(CaptureMath.photoPriority(9,9)>CaptureMath.photoPriority(200,9));
         check(CaptureMath.previewWidth(1080,2340,.75,true)==1755);
         check(CaptureMath.previewWidth(1080,2340,.75,false)==1080);
         check(CaptureMath.previewWidth(1440,1000,.75,true)==1440);

@@ -10,29 +10,39 @@ import java.util.*;
 final class PhotoModes {
     final List<Size> sizes = new ArrayList<>();
     final Set<Size> maximumOnly = new HashSet<>();
+    final Set<Size> recoveryJpeg = new HashSet<>();
     final Size normalDefault;
 
-    PhotoModes(CameraCharacteristics c,boolean allowMaximum) {
+    PhotoModes(CameraCharacteristics c,CameraCharacteristics device) {
         StreamConfigurationMap normal = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         Comparator<Size> byArea = Comparator.comparingLong(s -> (long)s.getWidth()*s.getHeight());
         normalDefault = Collections.max(Arrays.asList(normal.getOutputSizes(ImageFormat.JPEG)),byArea);
-        collect(normal,false);
-        if (allowMaximum && Build.VERSION.SDK_INT>=31 &&
-                c.getAvailableCaptureRequestKeys().contains(CaptureRequest.SENSOR_PIXEL_MODE)) {
-            StreamConfigurationMap max = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION);
-            if (max!=null) collect(max,true);
+        collect(normal,false,ImageFormat.JPEG);
+        StreamConfigurationMap max=null;
+        if (Build.VERSION.SDK_INT>=31 && device.getAvailableCaptureRequestKeys().contains(CaptureRequest.SENSOR_PIXEL_MODE)) {
+            max=c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION);
+            if (max!=null) collect(max,true,ImageFormat.JPEG);
+        }
+        // JPEG_R is a JPEG with a gain map. Prefer plain JPEG at identical dimensions.
+        if (Build.VERSION.SDK_INT>=34) {
+            collect(normal,false,ImageFormat.JPEG_R);
+            if (max!=null) collect(max,true,ImageFormat.JPEG_R);
         }
         sizes.sort(byArea.reversed());
     }
 
-    private void collect(StreamConfigurationMap map,boolean maximum) {
-        for (Size[] group : new Size[][]{map.getOutputSizes(ImageFormat.JPEG),
-                map.getHighResolutionOutputSizes(ImageFormat.JPEG)}) {
+    private void collect(StreamConfigurationMap map,boolean maximum,int format) {
+        for (boolean slow:new boolean[]{false,true}) {
+            Size[] group;
+            try {
+                group=slow ? map.getHighResolutionOutputSizes(format) : map.getOutputSizes(format);
+            } catch (IllegalArgumentException unsupported) { continue; }
             if (group==null) continue;
             for (Size size : group) {
                 if (sizes.contains(size)) continue;
                 sizes.add(size);
                 if (maximum) maximumOnly.add(size);
+                if (format==ImageFormat.JPEG_R) recoveryJpeg.add(size);
             }
         }
     }
@@ -42,19 +52,41 @@ final class PhotoModes {
         return CaptureMath.megapixelBadge(pixels)+"M";
     }
 
-    List<Size> quick(Size selected) {
-        List<Size> result = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        // Keep full sensor sizes prominent even if a widescreen crop has similar pixel count.
-        for (Size size : sizes) {
-            if (!size.equals(selected) && Math.abs((double)size.getWidth()/size.getHeight()-4d/3)>.02) continue;
-            if (seen.add(badge(size))) result.add(size);
-            if (result.size()==4) break;
+    static int mp(Size size) {
+        return CaptureMath.megapixelBadge((long)size.getWidth()*size.getHeight());
+    }
+
+    // The caller inserts the current lens first, then direct cameras, then routed outputs.
+    static final class Option {
+        final String id;
+        final Size size;
+        final String kind;
+
+        Option(String id,Size size,PhotoModes modes) {
+            this.id=id;
+            this.size=size;
+            kind=(modes.maximumOnly.contains(size) ? " · Max sensor" : "")+
+                    (modes.recoveryJpeg.contains(size) ? " · Ultra HDR JPEG" : "");
         }
-        if (!seen.contains(badge(selected))) {
-            if (result.size()>=4) result.remove(result.size()-1);
-            result.add(selected);
+    }
+
+    static List<Option> quick(Map<String,PhotoModes> cameras,String active,Size selected) {
+        Map<Integer,Option> byMp=new LinkedHashMap<>();
+        for (Map.Entry<String,PhotoModes> camera:cameras.entrySet()) {
+            PhotoModes modes=camera.getValue();
+            for (Size size:modes.sizes) {
+                int badge=mp(size);
+                if (!camera.getKey().equals(active) && badge<12) continue;
+                if (!byMp.containsKey(badge) || (camera.getKey().equals(active) && size.equals(selected)))
+                    byMp.put(badge,new Option(camera.getKey(),size,modes));
+            }
         }
-        return result;
+        List<Option> options=new ArrayList<>(byMp.values());
+        int current=mp(selected);
+        options.sort(Comparator.<Option>comparingInt(o -> CaptureMath.photoPriority(mp(o.size),current))
+                .thenComparingInt(o -> mp(o.size)).reversed());
+        List<Option> row=options.subList(0,Math.min(4,options.size()));
+        row.sort(Comparator.comparingInt((Option o) -> mp(o.size)).reversed());
+        return row;
     }
 }
