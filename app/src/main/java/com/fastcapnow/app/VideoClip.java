@@ -1,0 +1,71 @@
+package com.fastcapnow.app;
+
+import android.media.MediaRecorder;
+import android.os.SystemClock;
+import android.util.Size;
+import android.view.Surface;
+import java.io.File;
+import java.io.IOException;
+
+final class VideoClip {
+    private final MediaRecorder recorder = new MediaRecorder();
+    private final File file;
+    private Surface input;
+    private long started;
+    private boolean closed;
+
+    VideoClip(File directory) {
+        file = new File(directory, "NEKO_" + System.currentTimeMillis() + ".mp4");
+    }
+
+    void prepare(Size size, int fps, int orientation, boolean audio, Runnable onFailure)
+            throws IOException {
+        if (audio) recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
+        recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+        recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+        recorder.setVideoSize(size.getWidth(), size.getHeight());
+        recorder.setVideoFrameRate(fps);
+        recorder.setVideoEncodingBitRate(CaptureMath.bitrate(size.getWidth(), size.getHeight(), fps));
+        recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+        if (audio) {
+            recorder.setAudioChannels(1);
+            recorder.setAudioSamplingRate(48000);
+            recorder.setAudioEncodingBitRate(128000);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+        }
+        recorder.setOrientationHint(orientation);
+        recorder.setOutputFile(file);
+        recorder.setOnErrorListener((r, what, extra) -> onFailure.run());
+        recorder.prepare();
+        input = recorder.getSurface();
+    }
+
+    Surface surface() { return input; }
+    boolean running() { return started != 0 && !closed; }
+    long elapsed() { return (SystemClock.elapsedRealtime() - started) / 1000; }
+
+    void start() {
+        recorder.start();
+        started = SystemClock.elapsedRealtime();
+    }
+
+    boolean finish() {
+        if (closed) return false;
+        boolean recording = running();
+        closed = true;
+        boolean saved = false;
+        try {
+            if (recording) {
+                recorder.stop();
+                saved = file.length() > 0;
+            }
+        } catch (RuntimeException ignored) {
+            // A stop before the first key frame can leave an invalid container.
+        } finally {
+            recorder.release();
+            if (input != null) input.release();
+            if (!saved) file.delete();
+        }
+        return saved;
+    }
+}
