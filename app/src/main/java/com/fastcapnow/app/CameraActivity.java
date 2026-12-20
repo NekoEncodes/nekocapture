@@ -21,7 +21,6 @@ public class CameraActivity extends Activity {
     private FrameLayout frame;
     private SurfaceView view;
     private Button light, shutter;
-    private SeekBar slider;
     private TextView status;
     private CameraDevice device;
     private CameraCharacteristics info;
@@ -31,7 +30,7 @@ public class CameraActivity extends Activity {
     private int generation, strength = 1, maximum = 1, rotation;
     private Shot shot;
 
-    private Button lens, resolution, zoom;
+    private Button lens, resolution;
     private String selectedId;
     private Size selectedSize;
     private float ratioSetting = 1f;
@@ -39,26 +38,456 @@ public class CameraActivity extends Activity {
     private final List<Size> sizes = new ArrayList<>();
     private final List<Float> ratios = new ArrayList<>();
 
-    private Button control(LinearLayout row, View.OnClickListener action) {
-        Button button = new Button(this);
-        button.setTextSize(13);
-        button.setPadding(2,0,2,0);
-        button.setMaxLines(1);
-        button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        button.setAllCaps(false);
-        button.setEnabled(false);
-        button.setOnClickListener(action);
-        row.addView(button,new LinearLayout.LayoutParams(0,dp(48),1));
-        return button;
+    private Button photoTab, videoTab, framing, flip;
+    private LinearLayout zoomStrip;
+    private FinderArt.LightGauge gauge;
+    private boolean fill;
+    private double previewAspect;
+    private final Map<Float,Button> stops = new LinkedHashMap<>();
+    private final Runnable hideLight = () -> gauge.setVisibility(View.GONE);
+    private final Runnable hideStatus = () -> status.setVisibility(View.INVISIBLE);
+
+    private GradientDrawable pill(int color) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(28));
+        return bg;
+    }
+
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        return row;
+    }
+
+    private Button key(String title,String description,View.OnClickListener action) {
+        Button b = new Button(this);
+        b.setBackground(pill(0xad10161c));
+        b.setStateListAnimator(null);
+        b.setPadding(dp(5),0,dp(5),0);
+        b.setAllCaps(false);
+        b.setText(title);
+        b.setContentDescription(description);
+        b.setTextColor(Color.WHITE);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setSingleLine();
+        b.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        b.setOnClickListener(action);
+        return b;
+    }
+
+    private TextView label(int sp) {
+        TextView t = new TextView(this);
+        t.setGravity(Gravity.CENTER);
+        t.setTextSize(sp);
+        t.setTextColor(Color.WHITE);
+        t.setSingleLine();
+        t.setShadowLayer(dp(3),0,1,Color.BLACK);
+        return t;
+    }
+
+    private void weighted(LinearLayout row, View v, int height) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,dp(height),1);
+        lp.setMargins(dp(2),0,dp(2),0);
+        row.addView(v,lp);
+    }
+
+    private void buildFinder() {
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT>=30) window.setDecorFitsSystemWindows(false);
+        WindowManager.LayoutParams params = window.getAttributes();
+        params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        window.setAttributes(params);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        frame = new FrameLayout(this);
+        root.addView(frame,-1,-1);
+        addGestures();
+        fill = prefs.getBoolean("fill",true);
+        frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (r-l!=or-ol || b-t!=ob-ot) layoutPreview();
+        });
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setOnApplyWindowInsetsListener((v,insets) -> {
+            DisplayCutout cut = insets.getDisplayCutout();
+            int top = cut==null ? 0 : cut.getSafeInsetTop();
+            int bottom = cut==null ? 0 : cut.getSafeInsetBottom();
+            v.setPadding(dp(12)+insets.getSystemWindowInsetLeft(),
+                    dp(5)+Math.max(top,insets.getSystemWindowInsetTop()),
+                    dp(12)+insets.getSystemWindowInsetRight(),
+                    dp(12)+Math.max(bottom,insets.getSystemWindowInsetBottom()));
+            return insets;
+        });
+        root.addView(overlay,-1,-1);
+        LinearLayout header = row();
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(4),0,dp(4),dp(16));
+        header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x99000000,0x00000000}));
+        overlay.addView(header,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        LinearLayout infoLine = row();
+        TextView brand = label(13);
+        brand.setText("nekoCapture");
+        brand.setTypeface(Typeface.DEFAULT_BOLD);
+        brand.setTextColor(FinderArt.MINT);
+        infoLine.addView(brand);
+        clock = label(12);
+        clock.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        infoLine.addView(clock,new LinearLayout.LayoutParams(0,dp(27),1));
+        header.addView(infoLine,-1,dp(27));
+
+        LinearLayout quick = row();
+        lens = key("Lens","Choose camera",v -> chooseLens());
+        framing = key(fill?"Full":"Fit","Switch full or fitted preview",v -> {
+            fill = !fill;
+            prefs.edit().putBoolean("fill",fill).apply();
+            framing.setText(fill?"Full":"Fit");
+            layoutPreview();
+            hint(fill?"Full preview · edges cropped":"Fit · whole preview");
+        });
+        resolution = key("Size","Capture size",v -> showSizes());
+        speed = key("FPS","Video frame rate",v -> chooseRate());
+        speed.setVisibility(View.GONE);
+        for (Button b : new Button[]{lens,framing,resolution,speed}) weighted(quick,b,42);
+        settings = key("","Settings",v -> showSettings());
+        settings.setBackground(new FinderArt(FinderArt.Symbol.OPTIONS,false));
+        quick.addView(settings,dp(46),dp(44));
+        header.addView(quick,-1,dp(48));
+        meter = label(13);
+        meter.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(meter,-1,dp(24));
+        status = label(13);
+        status.setTextColor(FinderArt.MINT);
+        status.setBackground(pill(0xc014191e));
+        status.setPadding(dp(12),0,dp(12),0);
+        status.setOnClickListener(v -> { if (device == null) start(); });
+        header.addView(status,-2,dp(32));
+        status.setText("Opening camera…");
+        status.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {}
+            public void afterTextChanged(android.text.Editable text) {
+                main.removeCallbacks(hideStatus);
+                status.setVisibility(text.length()==0 ? View.INVISIBLE : View.VISIBLE);
+                if (device!=null) main.postDelayed(hideStatus,2500);
+            }
+        });
+        LinearLayout footer = row();
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setPadding(0,dp(12),0,0);
+        footer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00000000,0x99000000}));
+        overlay.addView(footer,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+        zoomStrip = row();
+        zoomStrip.setBackground(pill(0xaa101419));
+        footer.addView(zoomStrip,-2,dp(46));
+        FrameLayout capture = new FrameLayout(this);
+        light = key("","Torch. Tap to toggle. Drag up or down to adjust.",v -> toggleLight(!lit));
+        light.setBackground(new FinderArt(FinderArt.Symbol.TORCH,false));
+        light.setVisibility(View.INVISIBLE);
+        attachTorch();
+        flip = key("","Switch front or rear camera",v -> flipCamera());
+        flip.setBackground(new FinderArt(FinderArt.Symbol.FLIP,false));
+        flip.setOnLongClickListener(v -> { chooseLens(); return true; });
+        shutter = key("","Take photo",v -> press(false));
+        shutter.setOnLongClickListener(v -> { press(true); return true; });
+        capture.addView(shutter,new FrameLayout.LayoutParams(dp(80),dp(80),Gravity.CENTER));
+        FrameLayout.LayoutParams left = new FrameLayout.LayoutParams(dp(58),dp(58),Gravity.LEFT|Gravity.CENTER_VERTICAL);
+        left.leftMargin = dp(17);
+        capture.addView(light,left);
+        FrameLayout.LayoutParams right = new FrameLayout.LayoutParams(dp(58),dp(58),Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        right.rightMargin = dp(17);
+        capture.addView(flip,right);
+        footer.addView(capture,-1,dp(104));
+        LinearLayout tabs = row();
+        tabs.setBackground(pill(0xbb0c1115));
+        photoTab = key("PHOTO","Photo mode",v -> changeMode(false));
+        videoTab = key("VIDEO","Video mode",v -> changeMode(true));
+        for (Button b : new Button[]{photoTab,videoTab}) tabs.addView(b,dp(95),dp(44));
+        footer.addView(tabs,-2,dp(46));
+        gauge = new FinderArt.LightGauge(this);
+        FrameLayout.LayoutParams rail = new FrameLayout.LayoutParams(dp(44),dp(180),Gravity.LEFT|Gravity.BOTTOM);
+        rail.leftMargin = dp(24);
+        rail.bottomMargin = dp(137);
+        overlay.addView(gauge,rail);
+        enable(false);
+        updateButtons();
+        setContentView(root);
+    }
+
+    private void hint(String text) {
+        status.setText(text);
+    }
+
+    private void changeMode(boolean next) {
+        if (next==video || !settings.isEnabled()) return;
+        video = next;
+        restart();
+    }
+
+    private void flipCamera() {
+        for (String id : cameras.keySet()) {
+            if (cameras.get(id).startsWith(front?"Rear":"Front")) {
+                selectedId = id;
+                resetLens();
+                restart();
+                return;
+            }
+        }
+        chooseLens();
+    }
+
+    private void layoutPreview() {
+        if (view==null || previewAspect<=0 || frame.getWidth()==0 || frame.getHeight()==0) return;
+        int w = frame.getWidth(), h = frame.getHeight();
+        int width = CaptureMath.previewWidth(w,h,previewAspect,fill);
+        int height = (int)Math.round(width/previewAspect);
+        view.setLayoutParams(new FrameLayout.LayoutParams(width,height,Gravity.CENTER));
+        if (grid!=null) grid.setLayoutParams(new FrameLayout.LayoutParams(
+                Math.min(width,w),Math.min(height,h),Gravity.CENTER));
+    }
+
+    private void attachTorch() {
+        light.setOnLongClickListener(v -> {
+            if (maximum>1) showGauge();
+            else hint("On/off only on this camera");
+            return true;
+        });
+        light.setOnTouchListener(new View.OnTouchListener() {
+            float y;
+            int initial;
+            boolean moved,held;
+            final Runnable hold = () -> {
+                held = true;
+                light.performLongClick();
+            };
+            public boolean onTouch(View v,MotionEvent event) {
+                if (!v.isEnabled()) return false;
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        y = event.getRawY();
+                        initial = lit ? strength : 0;
+                        moved = held = false;
+                        v.setPressed(true);
+                        v.postDelayed(hold,230);
+                        break;
+                    case MotionEvent.ACTION_MOVE:
+                        float travel = (y-event.getRawY())/getResources().getDisplayMetrics().density;
+                        if (!moved && Math.abs(travel)<7) break;
+                        moved = true;
+                        v.removeCallbacks(hold);
+                        if (maximum<=1) { hint("On/off only on this camera"); break; }
+                        int next = CaptureMath.dragLight(initial,travel,maximum);
+                        if (next!=(lit?strength:0)) {
+                            strength = Math.max(1,next);
+                            toggleLight(next>0);
+                        }
+                        showGauge();
+                        break;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        v.removeCallbacks(hold);
+                        v.setPressed(false);
+                        if (!moved && !held && event.getActionMasked()==MotionEvent.ACTION_UP)
+                            v.performClick();
+                        main.postDelayed(hideLight,850);
+                        break;
+                }
+                return true;
+            }
+        });
+    }
+
+    private void showGauge() {
+        main.removeCallbacks(hideLight);
+        gauge.show(lit ? strength : 0,maximum);
+    }
+
+    private void buildStops() {
+        stops.clear();
+        zoomStrip.removeAllViews();
+        zoomStrip.setVisibility(ratios.size()>1?View.VISIBLE:View.GONE);
+        if (!front && widerRear!=null && selectedId.equals(primaryRear) && ratios.get(0)>=1f) {
+            Button wide = key("UW","Switch to ultrawide",v -> openRear(widerRear,1f));
+            zoomStrip.addView(wide,new LinearLayout.LayoutParams(dp(46),dp(44),1));
+        }
+        for (float value : ratios) {
+            if (value>10 && stops.size()>=5) continue;
+            Button item = key("",String.format(Locale.US,"Zoom %.2f times",value),v -> setZoom(value));
+            item.setOnLongClickListener(v -> { chooseZoom(); return true; });
+            zoomStrip.addView(item,new LinearLayout.LayoutParams(dp(48),dp(44),1));
+            stops.put(value,item);
+        }
+        updateStops();
+        for (int i=0;i<zoomStrip.getChildCount();i++) zoomStrip.getChildAt(i).setEnabled(false);
+    }
+
+    private void updateStops() {
+        float closest = 1f, best = Float.MAX_VALUE;
+        for (float value : stops.keySet()) {
+            float distance = Math.abs(value-ratioSetting);
+            if (distance<best) { best = distance; closest = value; }
+        }
+        for (Map.Entry<Float,Button> e : stops.entrySet()) {
+            Button item = e.getValue();
+            boolean selected = e.getKey()==closest;
+            if (!selected && Boolean.FALSE.equals(item.getTag())) continue;
+            float value = selected ? ratioSetting : e.getKey();
+            String number = String.format(Locale.US,"%.2f",value).replaceAll("0+$","").replaceAll("[.]$","");
+            item.setText(number+(selected?"×":""));
+            if (!Boolean.valueOf(selected).equals(item.getTag())) {
+                item.setTag(selected);
+                item.setBackground(pill(selected ? FinderArt.MINT : Color.TRANSPARENT));
+                item.setTextColor(selected ? 0xff0b2921 : Color.WHITE);
+            }
+        }
+    }
+
+    private String sizeName(Size size) {
+        if (size.getWidth()==3840 && size.getHeight()==2160) return "UHD";
+        if (size.getWidth()==1920 && size.getHeight()==1080) return "FHD";
+        if (size.getWidth()==1280 && size.getHeight()==720) return "HD";
+        return size.getHeight()+"p";
+    }
+
+    private void chip(LinearLayout line,String title,boolean selected,Runnable action) {
+        Button b = key(title,title,v -> action.run());
+        b.setTextColor(selected ? 0xff09241e : Color.WHITE);
+        b.setBackground(pill(selected ? FinderArt.MINT : 0x22ffffff));
+        weighted(line,b,42);
+    }
+
+    private void showSizes() {
+        int token = generation;
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel = row();
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(pill(0xf0192025));
+        panel.setPadding(dp(16),dp(14),dp(16),dp(14));
+        TextView title = label(17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setText(video ? "Video size" : "Photo size");
+        panel.addView(title,-1,dp(34));
+        LinearLayout options = row();
+        panel.addView(options,-1,dp(52));
+        List<Size> choices = video ? movies.sizes() : sizes;
+        Set<String> used = new HashSet<>();
+        for (Size size : choices) {
+            float aspect = (float)size.getWidth()/size.getHeight();
+            String label = video ? sizeName(size) : Math.abs(aspect-4f/3)<.01f ? "3:4" :
+                    Math.abs(aspect-16f/9)<.01f ? "9:16" : Math.abs(aspect-1)<.01f ? "1:1" :
+                    aspect>1.95f ? "Tall" : "";
+            if (video && !Arrays.asList("UHD","FHD","HD").contains(label)) continue;
+            if (label.isEmpty() || !used.add(label)) continue;
+            chip(options,label,size.equals(video?movieSize:selectedSize),() -> {
+                dialog.dismiss();
+                if (generation!=token) return;
+                if (video) { movieSize = size; fps = prefs.getInt("rate",30); }
+                else {
+                    selectedSize = size;
+                    prefs.edit().putString("photo."+selectedId,size.toString()).apply();
+                }
+                restart();
+            });
+        }
+        if (used.isEmpty()) options.setVisibility(View.GONE);
+        if (video) {
+            LinearLayout rates = row();
+            panel.addView(rates,-1,dp(52));
+            for (int rate : movies.rates(movieSize)) chip(rates,rate+"",rate==fps,() -> {
+                dialog.dismiss();
+                if (generation!=token) return;
+                fps = rate;
+                prefs.edit().putInt("rate",fps).apply();
+                restart();
+            });
+        }
+        TextView details = label(13);
+        details.setTextColor(FinderArt.MINT);
+        details.setText(video ? movieSize+"  ·  "+fps+" fps  ·  "+codecName() : selectedSize+"  ·  "+megapixels(selectedSize));
+        panel.addView(details,-1,dp(34));
+        LinearLayout actions = row();
+        panel.addView(actions,-1,dp(48));
+        chip(actions,"All sizes",false,() -> {
+            dialog.dismiss();
+            if (token==generation) { if (video) chooseVideoSize(); else chooseSize(); }
+        });
+        if (video) chip(actions,"Find 60 fps",false,() -> {
+            dialog.dismiss();
+            if (token==generation) findSixty();
+        });
+        chip(actions,"Done",false,dialog::dismiss);
+        dialog.setContentView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        Window window = dialog.getWindow();
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        window.setDimAmount(.22f);
+        window.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        WindowManager.LayoutParams params = window.getAttributes();
+        params.y = dp(80);
+        window.setAttributes(params);
+        dialog.show();
+        window.setLayout(Math.min(dp(440),Math.max(dp(240),frame.getWidth()-dp(32))),-2);
     }
 
     private void choose(String title,String[] labels,int checked,java.util.function.IntConsumer apply) {
         int token = generation;
-        new android.app.AlertDialog.Builder(this).setTitle(title)
-            .setSingleChoiceItems(labels,checked,(dialog,index) -> {
-                dialog.dismiss();
-                if (token == generation && index != checked) apply.accept(index);
-            }).setNegativeButton("Cancel",null).show();
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel = row();
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12),dp(12),dp(12),dp(18));
+        panel.setBackground(pill(0xfa141b20));
+        LinearLayout heading = row();
+        TextView name = label(17);
+        name.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setPadding(dp(12),0,0,0);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setText(title);
+        weighted(heading,name,48);
+        Button close = key("×","Close",v -> dialog.dismiss());
+        heading.addView(close,dp(46),dp(46));
+        panel.addView(heading,-1,dp(52));
+        ListView list = new ListView(this);
+        list.setDivider(new android.graphics.drawable.ColorDrawable(0x20ffffff));
+        list.setDividerHeight(1);
+        list.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels) {
+            @Override public View getView(int position, View recycled, ViewGroup parent) {
+                TextView item = recycled instanceof TextView ? (TextView)recycled : label(15);
+                item.setSingleLine(false);
+                item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                item.setMinHeight(dp(54));
+                item.setPadding(dp(12),dp(10),dp(12),dp(10));
+                item.setBackground(pill(position==checked ? 0x2531e7b1 : Color.TRANSPARENT));
+                item.setTextColor(position==checked ? FinderArt.MINT : Color.WHITE);
+                item.setText((position==checked ? "✓   " : "")+labels[position]);
+                return item;
+            }
+        });
+        list.setOnItemClickListener((parent,view,index,id) -> {
+            dialog.dismiss();
+            if (token==generation && index!=checked) apply.accept(index);
+        });
+        if (checked>1) list.setSelection(checked-1);
+        panel.addView(list,new LinearLayout.LayoutParams(-1,-2,1));
+        dialog.setContentView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        Window window = dialog.getWindow();
+        window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        window.setDimAmount(.32f);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        dialog.show();
+        int height = Math.min((int)(frame.getHeight()*.72f),dp(88+labels.length*62));
+        window.setLayout(Math.min(dp(480),frame.getWidth()-dp(16)),height);
     }
 
     private void restart() {
@@ -101,8 +530,31 @@ public class CameraActivity extends Activity {
         });
     }
 
+    private String primaryRear, widerRear;
+    private float wideFactor;
+
+    // Only bridge a separate ultrawide when the main logical camera cannot zoom out.
+    private void bridgeWide(float attempted) {
+        if (front || clip!=null || !settings.isEnabled() || widerRear==null || primaryRear==null) return;
+        if (selectedId.equals(primaryRear) && ratios.get(0)>=1f && attempted<.92f) {
+            openRear(widerRear,Math.max(1f,attempted/wideFactor));
+        } else if (selectedId.equals(widerRear) && attempted*wideFactor>1.05f) {
+            openRear(primaryRear,attempted*wideFactor);
+        }
+    }
+
+    private void openRear(String id,float zoomRatio) {
+        selectedId = id;
+        resetLens();
+        ratioSetting = zoomRatio;
+        restart();
+    }
+
     private void discover(CameraManager manager) throws CameraAccessException {
         cameras.clear();
+        primaryRear = widerRear = null;
+        wideFactor = 1f;
+        float primaryScale = 0;
         for (String id : manager.getCameraIdList()) {
             CameraCharacteristics c = manager.getCameraCharacteristics(id);
             Integer facing = c.get(CameraCharacteristics.LENS_FACING);
@@ -112,8 +564,20 @@ public class CameraActivity extends Activity {
             if (streams == null || streams.getOutputSizes(ImageFormat.JPEG)==null ||
                     streams.getOutputSizes(SurfaceHolder.class)==null) continue;
             float[] focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+            if (facing==CameraCharacteristics.LENS_FACING_BACK) {
+                android.util.SizeF physical = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+                float scale = physical!=null && physical.getWidth()>0 && focal!=null && focal.length>0
+                        ? focal[0]/physical.getWidth() : 0;
+                if (primaryRear==null) {
+                    primaryRear = id;
+                    primaryScale = scale;
+                } else if (scale>0 && scale<primaryScale*.85f && scale<primaryScale*wideFactor) {
+                    widerRear = id;
+                    wideFactor = scale/primaryScale;
+                }
+            }
             String detail = c.getPhysicalCameraIds().size()>1 ? "Automatic" :
-                    focal==null || focal.length==0 ? "Rear" : focal[0]+" mm";
+                    focal==null || focal.length==0 ? "Fixed" : focal[0]+" mm";
             cameras.put(id,(facing==CameraCharacteristics.LENS_FACING_FRONT ? "Front " : "Rear ")+id+"  ·  "+detail);
         }
         if (!cameras.containsKey(selectedId)) {
@@ -122,7 +586,7 @@ public class CameraActivity extends Activity {
             resetLens();
         }
         prefs.edit().putString("lens",selectedId).apply();
-        lens.setText(cameras.get(selectedId).split("  ")[0]);
+        lens.setText(cameras.get(selectedId).startsWith("Front")?"Front":cameras.get(selectedId).contains("Automatic")?"Auto":"Lens "+selectedId);
         lens.setVisibility(cameras.size()>1 ? View.VISIBLE : View.GONE);
     }
 
@@ -271,7 +735,7 @@ public class CameraActivity extends Activity {
         prefs.edit().putString("movie."+selectedId+"."+hevc,movieSize.toString()).apply();
     }
 
-    private Button modeButton, settings, minus, plus;
+    private Button settings;
     private TextView clock, meter;
     private View grid;
     private android.content.SharedPreferences prefs;
@@ -293,10 +757,12 @@ public class CameraActivity extends Activity {
     }
 
     private void setZoom(float value) {
-        if (!zoom.isEnabled() || ratios.size()<2) return;
+        if (!zoomStrip.isEnabled() || ratios.size()<2) return;
+        float target = CaptureMath.zoom(value,ratios.get(0),ratios.get(ratios.size()-1));
+        if (target==ratioSetting) return;
         focusArea = null;
-        ratioSetting = CaptureMath.zoom(value,ratios.get(0),ratios.get(ratios.size()-1));
-        zoom.setText(String.format(Locale.US,"%.2f×",ratioSetting));
+        ratioSetting = target;
+        updateStops();
         repeat();
     }
 
@@ -350,22 +816,46 @@ public class CameraActivity extends Activity {
     private void addGestures() {
         ScaleGestureDetector detector = new ScaleGestureDetector(this,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            private float attempted;
+            private int token;
+            @Override public boolean onScaleBegin(ScaleGestureDetector gesture) {
+                attempted = ratioSetting;
+                token = generation;
+                return zoomStrip.isEnabled() && !ratios.isEmpty();
+            }
             @Override public boolean onScale(ScaleGestureDetector gesture) {
-                setZoom(ratioSetting * gesture.getScaleFactor());
+                if (generation!=token) return false;
+                attempted = CaptureMath.zoom(attempted*gesture.getScaleFactor(),
+                        Math.min(ratios.get(0),wideFactor),ratios.get(ratios.size()-1));
+                setZoom(attempted);
                 return true;
+            }
+            @Override public void onScaleEnd(ScaleGestureDetector gesture) {
+                if (token==generation) bridgeWide(attempted);
             }
         });
         GestureDetector taps = new GestureDetector(this,new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent event) { return true; }
+            @Override public boolean onFling(MotionEvent down,MotionEvent up,float vx,float vy) {
+                if (down==null || Math.abs(vx)<dp(300) || Math.abs(vx)<Math.abs(vy)*2 ||
+                        Math.abs(up.getX()-down.getX())<dp(64)) return false;
+                changeMode(vx<0);
+                return true;
+            }
             @Override public boolean onSingleTapUp(MotionEvent event) {
                 focusAt(event.getX(),event.getY());
                 return true;
             }
         });
-        frame.setOnTouchListener((v,event) -> {
-            taps.onTouchEvent(event);
-            detector.onTouchEvent(event);
-            return true;
+        frame.setOnTouchListener(new View.OnTouchListener() {
+            private boolean pinch;
+            @Override public boolean onTouch(View v,MotionEvent event) {
+                if (event.getActionMasked()==MotionEvent.ACTION_DOWN) pinch = false;
+                if (event.getPointerCount()>1) pinch = true;
+                if (!pinch) taps.onTouchEvent(event);
+                detector.onTouchEvent(event);
+                return true;
+            }
         });
     }
 
@@ -387,15 +877,12 @@ public class CameraActivity extends Activity {
 
     private void updateButtons() {
         boolean running = recording();
-        modeButton.setText(video ? "Photo" : "Video");
-        modeButton.setContentDescription(video ? "Switch to photo" : "Switch to video");
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(running ? GradientDrawable.RECTANGLE : GradientDrawable.OVAL);
-        if (running) shape.setCornerRadius(dp(16));
-        shape.setColor(video ? 0xffed495b : Color.WHITE);
-        shape.setStroke(dp(4),video ? Color.WHITE : 0xff84dfb8);
-        shutter.setBackground(shape);
-        shutter.setText(running ? "STOP" : video ? "REC" : "");
+        photoTab.setTextColor(video ? Color.WHITE : 0xff0b2921);
+        videoTab.setTextColor(video ? 0xff0b2921 : Color.WHITE);
+        photoTab.setBackground(pill(video ? Color.TRANSPARENT : FinderArt.MINT));
+        videoTab.setBackground(pill(video ? FinderArt.MINT : Color.TRANSPARENT));
+        shutter.setBackground(new FinderArt(running ? FinderArt.Symbol.STOP :
+                video ? FinderArt.Symbol.VIDEO : FinderArt.Symbol.PHOTO,false));
         shutter.setContentDescription(running ? "Stop recording" :
                 video ? "Start recording" : "Take photo. Hold for RAW and JPEG");
     }
@@ -418,7 +905,7 @@ public class CameraActivity extends Activity {
         lit = on;
         if (!lit) {
             strength = 1;
-            slider.setProgress(0);
+            gauge.setVisibility(View.GONE);
         }
         repeat();
     }
@@ -460,7 +947,7 @@ public class CameraActivity extends Activity {
             long free = freeBytes();
             String time = android.text.format.DateFormat.getTimeFormat(CameraActivity.this).format(new Date());
             String space = android.text.format.Formatter.formatFileSize(CameraActivity.this,free);
-            clock.setText(time+"   ·   "+space+" free locally");
+            clock.setText(time+"   ·   "+space+" free");
             boolean low = free <= CaptureMath.RESERVE;
             clock.setTextColor(low ? 0xffff8080 : 0xffc5ccd6);
             if (video && movieSize != null) {
@@ -472,7 +959,7 @@ public class CameraActivity extends Activity {
                 meter.setTextColor(recording() ? 0xffff8585 : 0xffbff9de);
                 if (low && recording()) endVideo("Low space");
             } else {
-                meter.setText(low ? "Low storage" : "PHOTO");
+                meter.setText(low ? "Low storage" : "");
                 meter.setTextColor(low ? 0xffff8080 : 0xffbff9de);
             }
             main.postDelayed(this,1000);
@@ -498,7 +985,7 @@ public class CameraActivity extends Activity {
         }
         speed.setText(fps+" fps");
         speed.setVisibility(View.VISIBLE);
-        resolution.setText(movieSize.getHeight()+"p");
+        resolution.setText(sizeName(movieSize));
     }
 
     private void startVideo() {
@@ -574,6 +1061,8 @@ public class CameraActivity extends Activity {
         if (countdown != null) {
             countdown.cancel();
             countdown = null;
+            enable(true);
+            status.setText("");
             repeat();
             return;
         }
@@ -678,16 +1167,17 @@ public class CameraActivity extends Activity {
         actions.put("Reset camera settings",() -> {
             prefs.edit().clear().apply();
             video = hevc = false;
+            fill = true;
+            framing.setText("Full");
             selectedId = null;
             movieSize = null;
             fps = 30;
             restart();
         });
         List<Runnable> items = new ArrayList<>(actions.values());
-        new android.app.AlertDialog.Builder(this).setTitle(video ? "Video settings" : "Photo settings")
-            .setItems(actions.keySet().toArray(new String[0]),(dialog,i) -> {
-                if (generation == token && settings.isEnabled()) items.get(i).run();
-            }).setNegativeButton("Close",null).show();
+        choose(video ? "Video settings" : "Photo settings",actions.keySet().toArray(new String[0]),-1,i -> {
+            if (generation == token && settings.isEnabled()) items.get(i).run();
+        });
     }
 
     private void resetLens() {
@@ -721,9 +1211,7 @@ public class CameraActivity extends Activity {
             if (value>low && value<high) ratios.add(value);
         if (high>low) ratios.add(high);
         ratioSetting = CaptureMath.zoom(ratioSetting,low,high);
-        for (Button button : new Button[]{minus,plus,zoom})
-            button.setVisibility(high>low ? View.VISIBLE : View.GONE);
-        zoom.setText(String.format(Locale.US,"%.2f×",ratioSetting));
+        buildStops();
     }
 
     private void applyZoom(CaptureRequest.Builder b) {
@@ -745,15 +1233,6 @@ public class CameraActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setBackgroundColor(Color.rgb(12,13,17));
-        root.setOnApplyWindowInsetsListener((v,i) -> {
-            v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(),
-                    i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
-            return i;
-        });
         prefs = getSharedPreferences("camera",MODE_PRIVATE);
         setup = new QuickSetup(this,prefs);
         selectedId = prefs.getString("lens",null);
@@ -768,81 +1247,7 @@ public class CameraActivity extends Activity {
                 if (Math.min(delta,360-delta)<35) phoneDegrees = nearest;
             }
         };
-        clock = new TextView(this);
-        clock.setGravity(Gravity.CENTER);
-        clock.setTextSize(13);
-        root.addView(clock,-1,dp(26));
-        meter = new TextView(this);
-        meter.setGravity(Gravity.CENTER);
-        meter.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(meter,-1,dp(25));
-        status = new TextView(this);
-        status.setGravity(Gravity.CENTER);
-        status.setTextColor(0xffbff9de);
-        status.setText("nekoCapture");
-        root.addView(status,-1,dp(30));
-        LinearLayout row = new LinearLayout(this);
-        lens = control(row,v -> chooseLens());
-        resolution = control(row,v -> { if (video) chooseVideoSize(); else chooseSize(); });
-        speed = control(row,v -> chooseRate());
-        speed.setVisibility(View.GONE);
-        settings = control(row,v -> showSettings());
-        settings.setText("Settings");
-        root.addView(row,-1,dp(48));
-        frame = new FrameLayout(this);
-        root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
-        addGestures();
-        LinearLayout scale = new LinearLayout(this);
-        minus = control(scale,v -> setZoom(ratioSetting/1.25f));
-        minus.setText("−");
-        minus.setContentDescription("Zoom out");
-        zoom = control(scale,v -> chooseZoom());
-        plus = control(scale,v -> setZoom(ratioSetting*1.25f));
-        plus.setText("+");
-        plus.setContentDescription("Zoom in");
-        root.addView(scale,-1,dp(48));
-        LinearLayout controls = new LinearLayout(this);
-        controls.setGravity(Gravity.CENTER);
-        controls.setPadding(dp(16),0,dp(16),0);
-        light = new Button(this);
-        light.setText("Light off");
-        light.setEnabled(false);
-        light.setOnClickListener(v -> toggleLight(!lit));
-        controls.addView(light);
-        slider = new SeekBar(this);
-        slider.setVisibility(View.GONE);
-        slider.setContentDescription("Torch brightness");
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar bar,int progress,boolean user) {
-                if (user && maximum>1) {
-                    strength = CaptureMath.torchLevel(progress+1,maximum);
-                    toggleLight(true);
-                }
-            }
-            public void onStartTrackingTouch(SeekBar bar) {}
-            public void onStopTrackingTouch(SeekBar bar) {}
-        });
-        controls.addView(slider,new LinearLayout.LayoutParams(0,dp(52),1));
-        root.addView(controls,-1,dp(52));
-        shutter = new Button(this);
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER);
-        modeButton = control(bottom,v -> { video = !video; restart(); });
-        shutter.setEnabled(false);
-        shutter.setTextColor(Color.WHITE);
-        shutter.setTextSize(12);
-        shutter.setPadding(0,0,0,0);
-        shutter.setOnClickListener(v -> press(false));
-        shutter.setOnLongClickListener(v -> { press(true); return true; });
-        bottom.addView(shutter,dp(76),dp(76));
-        Button reset = control(bottom,v -> setZoom(1f));
-        reset.setText("1×");
-        reset.setContentDescription("Reset zoom");
-        reset.setEnabled(true);
-        root.addView(bottom,-1,dp(88));
-        updateButtons();
-        setContentView(root);
-        status.setOnClickListener(v -> { if (device == null) start(); });
+        buildFinder();
         if (!allowed()) requestPermissions(new String[]{Manifest.permission.CAMERA},1);
     }
 
@@ -904,6 +1309,9 @@ public class CameraActivity extends Activity {
         shot = null;
         view = null;
         frame.removeAllViews();
+        gauge.setVisibility(View.GONE);
+        light.setSelected(false);
+        light.setBackground(new FinderArt(FinderArt.Symbol.TORCH,false));
         enable(false);
     }
 
@@ -953,9 +1361,7 @@ public class CameraActivity extends Activity {
                         && reportedMax > 1 && info.getAvailableCaptureRequestKeys()
                         .contains(CaptureRequest.FLASH_STRENGTH_LEVEL)) maximum = max;
             }
-            slider.setMax(maximum-1);
-            slider.setProgress(0);
-            slider.setVisibility(maximum>1 ? View.VISIBLE : View.GONE);
+            gauge.setVisibility(View.GONE);
             light.setVisibility(Boolean.TRUE.equals(info.get(CameraCharacteristics.FLASH_INFO_AVAILABLE))
                     ? View.VISIBLE : View.GONE);
             android.hardware.camera2.params.StreamConfigurationMap map =
@@ -1021,12 +1427,13 @@ public class CameraActivity extends Activity {
             });
             double ratio = (double)preview.getHeight()/preview.getWidth();
             if (rotation%180==0) ratio = 1/ratio;
-            int width = Math.min(frame.getWidth(),(int)(frame.getHeight()*ratio));
+            previewAspect = ratio;
+            int width = CaptureMath.previewWidth(frame.getWidth(),frame.getHeight(),ratio,fill);
             frame.addView(view,new FrameLayout.LayoutParams(width,(int)(width/ratio),Gravity.CENTER));
-            attachGrid(width,(int)(width/ratio));
+            attachGrid(Math.min(frame.getWidth(),width),Math.min(frame.getHeight(),(int)(width/ratio)));
             level = new LevelView(this);
             level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
-            frame.addView(level,new FrameLayout.LayoutParams(width,(int)(width/ratio),Gravity.CENTER));
+            frame.addView(level,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         } catch (Exception e) { fail(); }
     }
 
@@ -1112,18 +1519,23 @@ public class CameraActivity extends Activity {
 
     private void enable(boolean enabled) {
         boolean editable = enabled && clip == null;
-        modeButton.setEnabled(editable);
+        photoTab.setEnabled(editable);
+        videoTab.setEnabled(editable);
+        flip.setEnabled(editable);
         settings.setEnabled(editable);
         lens.setEnabled(editable);
         resolution.setEnabled(editable);
         speed.setEnabled(editable);
-        minus.setEnabled(enabled);
-        plus.setEnabled(enabled);
-        zoom.setEnabled(enabled);
+        zoomStrip.setEnabled(enabled);
+        for (int i=0;i<zoomStrip.getChildCount();i++) {
+            View button = zoomStrip.getChildAt(i);
+            boolean separate = !stops.containsValue(button);
+            button.setEnabled(separate ? editable : enabled);
+            if (separate) button.setVisibility(clip!=null ? View.GONE : View.VISIBLE);
+        }
         shutter.setEnabled(enabled);
         shutter.setAlpha(enabled ? 1f : .4f);
         light.setEnabled(enabled);
-        slider.setEnabled(enabled);
     }
 
     private final CameraCaptureSession.CaptureCallback monitor = new CameraCaptureSession.CaptureCallback() {
@@ -1157,15 +1569,19 @@ public class CameraActivity extends Activity {
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 updateButtons();
             }
-            if (shot == null && !saving.contains(jpeg) && countdown == null) enable(true);
-            light.setText(lit ? "Light on" : "Light off");
-            status.setText(lit && maximum>1 ? "Light   "+strength+" / "+maximum :
-                    video ? (recording() ? "Recording · tap STOP to save" : "Video · tap REC to start") :
-                    raw == null ? "JPEG" : "Tap for JPEG   ·   Hold for RAW + JPEG");
+            if (!shutter.isEnabled() && shot == null && !saving.contains(jpeg) && countdown == null) enable(true);
+            if (light.isSelected()!=lit) {
+                light.setSelected(lit);
+                light.setBackground(new FinderArt(FinderArt.Symbol.TORCH,lit));
+            }
+            light.setContentDescription(lit ? "Torch on, level "+strength+". Tap to turn off" :
+                    "Torch off. Tap to turn on or drag vertically");
+            if (status.getVisibility()==View.VISIBLE && status.getText().toString().startsWith("Opening"))
+                status.setText("");
         } catch (Exception e) {
             if (lit && maximum>1) {
                 maximum = 1;
-                slider.setVisibility(View.GONE);
+                gauge.setVisibility(View.GONE);
                 message("Dimming unavailable · light off");
                 toggleLight(false);
             } else fail();
@@ -1177,6 +1593,8 @@ public class CameraActivity extends Activity {
         if (pair && raw == null) { status.setText("RAW unavailable · tap for JPEG"); return; }
         enable(false);
         status.setText("Capturing…");
+        shutter.animate().scaleX(.88f).scaleY(.88f).setDuration(70).withEndAction(() ->
+                shutter.animate().scaleX(1f).scaleY(1f).setDuration(100).start()).start();
         Shot current = new Shot(pair);
         shot = current;
         try {
