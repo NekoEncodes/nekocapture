@@ -71,6 +71,13 @@ The app checks standard and high-resolution JPEG sizes, plus the maximum sensor 
 2. If the camera rejects the combination, hold the shutter to see why. When offered, tap **Try** to switch to a standard JPEG size or **Auto 1×**. Check your framing and hold the shutter again. Auto lets the phone select the lens.
 3. Open **Settings → Camera info → RAW** to check the configured sensor size or the reason RAW is unavailable. A configured stream can still fail at capture. If the JPEG completes but the DNG fails, look for **JPEG only** in the save message.
 
+<p align="center">
+<a href="screenshots/raw.webp"><img src="screenshots/raw.webp" width="38%" alt="Successful RAW + JPEG save at 1× on the Android emulator"></a>
+<a href="screenshots/raw-unavailable.webp"><img src="screenshots/raw-unavailable.webp" width="38%" alt="RAW unavailable after a virtual camera rejected DNG data"></a>
+</p>
+
+*Two Android 15 emulator cameras. The first saved both files at 1×. The second kept the JPEG when DNG creation failed.*
+
 The app tries the selected lens’s advertised RAW sizes from largest to smallest during setup. For a lens routed through a logical camera, the DNG uses that physical lens’s capture metadata. No synthetic RAW files are created.
 
 ## Video stabilization
