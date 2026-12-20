@@ -14,7 +14,7 @@ The 0.12 download uses the same package and signing certificate as the earlier 0
 Run `sha256sum nekoCapture-0.12.apk` and compare the SHA-256 digest.
 
 ```text
-ca6eb5078fa65f86f87d8f6d4ce1a2c3eb5c50aa3cf2389332955f87409a2ab0
+7fe9ee0a140964aba35e59d79707ac7d64c92516980419bdf9aae2f8a3bd77f1
 ```
 
 Run `apksigner verify --print-certs nekoCapture-0.12.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.

@@ -232,7 +232,9 @@ final class Looks {
             if (presets[choice]!=null) scroll.post(() -> scroll.scrollTo(presets[choice].getLeft()-dp(8),0));
             try {
                 Rect frame=view.getHolder().getSurfaceFrame();
-                int w=frame.width(),h=frame.height();
+                // PixelCopy applies the SurfaceView transform. Only the target aspect needs rotating.
+                int w=rotation%180==0 ? frame.width() : frame.height();
+                int h=rotation%180==0 ? frame.height() : frame.width();
                 int edge=Math.max(w,h);
                 if (w<=0 || h<=0) { unavailable(); return; }
                 float scale=Math.min(1f,1024f/edge);
@@ -241,9 +243,7 @@ final class Looks {
                 PixelCopy.request(view,sample,result -> {
                     if (!dialog.isShowing()) return;
                     if (result!=PixelCopy.SUCCESS) { unavailable(); return; }
-                    Matrix transform=new Matrix();
-                    transform.setRotate(rotation);
-                    original=Bitmap.createBitmap(sample,0,0,sample.getWidth(),sample.getHeight(),transform,true);
+                    original=sample;
                     image.setImageBitmap(original);
                     render();
                 },new Handler(Looper.getMainLooper()));

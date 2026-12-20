@@ -103,6 +103,10 @@ jobs:
               shot('looks')
               assert tap('^Mono$'), 'Mono missing'
               shot('mono')
+              hold_preview=sp.Popen(['adb','shell','input','swipe','360','550','360','550','4000'])
+              time.sleep(1)
+              open('screens/original.png','wb').write(adb('exec-out','screencap','-p'))
+              hold_preview.wait(timeout=15)
               back()
               time.sleep(2)
               touch(360,178)
