@@ -73,6 +73,14 @@ final class CaptureMath {
         return Math.max(1,Math.round(pixels/1000000f));
     }
 
+    // Keep the selected size and put common full-sensor choices ahead of crops.
+    static int photoPriority(int badge,int current) {
+        if (badge==current) return 4;
+        if (badge==200) return 3;
+        if (badge==50) return 2;
+        return badge==12 ? 1 : 0;
+    }
+
     static int previewWidth(int width,int height,double aspect,boolean fill) {
         int fitHeight = fill ? (int)Math.ceil(height*aspect) : (int)Math.floor(height*aspect);
         return fill ? Math.max(width,fitHeight) : Math.min(width,fitHeight);

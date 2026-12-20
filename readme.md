@@ -12,7 +12,7 @@ Android 9+ · Test build · No ads, tracking or internet permission
   <a href="screenshots/looks.webp"><img src="screenshots/looks.webp" width="31%" alt="Looks preview and LUT strength slider"></a>
 </p>
 
-<p align="center"><em>nekoCapture 0.11 on the Android 15 emulator. Camera options vary by device.</em></p>
+<p align="center"><em>nekoCapture 0.12 on the Android 15 emulator. Camera options vary by device.</em></p>
 
 **Slide the bolt** to dim the light. Choose **Flash** to keep it on through a photo. **Tap the shutter** for a photo or **hold** for RAW + JPEG. Pinch to zoom. Tap **Looks** for a full-screen LUT preview. Hold the image to see the original.
 
