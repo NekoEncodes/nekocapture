@@ -13,7 +13,7 @@ final class VideoClip {
     private Surface input,encoderSurface;
     private VideoLook renderer;
     private long started;
-    private boolean closed;
+    private boolean closed,withAudio;
 
     VideoClip(File directory) {
         file = new File(directory, "NEKO_" + System.currentTimeMillis() + ".mp4");
@@ -21,6 +21,7 @@ final class VideoClip {
 
     void prepare(Size size, int fps, int bitrate, int orientation, boolean audio, boolean hevc, boolean hdr, Cube lut, int mix, Runnable onFailure)
             throws Exception {
+        withAudio=audio;
         if (audio) recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
@@ -76,6 +77,12 @@ final class VideoClip {
     Surface surface() { return input; }
     boolean running() { return started != 0 && !closed; }
     long elapsed() { return (SystemClock.elapsedRealtime() - started) / 1000; }
+
+    int amplitude() {
+        if (!withAudio || !running()) return -1;
+        try { return recorder.getMaxAmplitude(); }
+        catch (RuntimeException unavailable) { return -1; }
+    }
 
     void start() {
         recorder.start();

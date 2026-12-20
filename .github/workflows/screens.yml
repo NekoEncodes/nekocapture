@@ -93,7 +93,8 @@ jobs:
           def ensure():
               adb('shell','am','start','-W','-n','com.fastcapnow.app/.CameraActivity')
               time.sleep(3)
-          if tap('keep current|apply'):
+          sound=tap('Record microphone audio')
+          if tap('^apply$' if sound else 'keep current|apply'):
               time.sleep(4)
               touch(360,1350)
               time.sleep(5)
@@ -125,6 +126,16 @@ jobs:
               sp.run(['adb','shell','ls','/sdcard/Android/data/com.fastcapnow.app/files/Pictures/'],timeout=15)
               back()
               ensure()
+              if tap('Video mode'):
+                  time.sleep(4)
+                  shot('video')
+                  if tap('Start recording'):
+                      shot('mic')
+                      tap('Stop recording')
+                      time.sleep(3)
+                      sp.run(['adb','shell','ls','/sdcard/Android/data/com.fastcapnow.app/files/Movies/'],timeout=15)
+                  tap('Photo mode')
+                  time.sleep(2)
               touch(110,1350)
               # Check the receiving activity without collecting any third-party gallery screens.
               print(adb('shell','dumpsys','activity','activities').decode().split('mResumedActivity')[-1][:160])

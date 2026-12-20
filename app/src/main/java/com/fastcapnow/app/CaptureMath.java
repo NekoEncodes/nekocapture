@@ -27,6 +27,44 @@ final class CaptureMath {
         }
     }
 
+    static int peakDb(int amplitude) {
+        if (amplitude<=0) return -60;
+        double db=20*Math.log10(Math.min(32768,amplitude)/32768.0);
+        return Math.max(-60,(int)Math.round(db));
+    }
+
+    static boolean aligned(float x,float y) {
+        double radius=Math.hypot(x,y);
+        return radius<2 ? radius<.18 : Math.abs(tilt(x,y))<1;
+    }
+
+    static final class LevelCue {
+        private boolean armed;
+        private long since=-1, next;
+
+        boolean update(float x,float y,long now,boolean enabled) {
+            if (!enabled) {
+                armed=false;
+                since=-1;
+                return false;
+            }
+            if (!aligned(x,y)) {
+                since=-1;
+                double radius=Math.hypot(x,y);
+                if (radius<2 ? radius>.36 : Math.abs(tilt(x,y))>2) armed=true;
+                return false;
+            }
+            if (!armed) return false;
+            if (since<0) since=now;
+            if (now-since<180) return false;
+            armed=false;
+            since=-1;
+            if (now<next) return false;
+            next=now+1000;
+            return true;
+        }
+    }
+
     static float tilt(float x, float y) {
         double degrees = Math.toDegrees(Math.atan2(x,y));
         return (float)(degrees - 90 * Math.round(degrees / 90));
