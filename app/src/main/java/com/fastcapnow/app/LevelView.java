@@ -54,14 +54,23 @@ final class LevelView extends View implements SensorEventListener {
             line.setStyle(Paint.Style.STROKE);
             canvas.drawCircle(0,0,15*dp,line);
             line.setStyle(Paint.Style.FILL);
-            line.setColor(Math.hypot(x,y)<.18 ? 0xff69ffaf : Color.WHITE);
+            line.setColor(Math.hypot(x,y)<.18 ? 0xff94f4d0 : Color.WHITE);
             canvas.drawCircle(-x*22*dp,y*22*dp,5*dp,line);
             return;
         }
         float angle = CaptureMath.tilt(x,y);
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeWidth(1.3f*dp);
+        line.setColor(0xbfffffff);
+        canvas.drawArc(-38*dp,-38*dp,38*dp,38*dp,-25,50,false,line);
+        canvas.drawArc(-38*dp,-38*dp,38*dp,38*dp,155,50,false,line);
+        canvas.drawLine(-8*dp,9*dp,8*dp,9*dp,line);
+        canvas.drawLine(-4*dp,14*dp,4*dp,14*dp,line);
+        line.setStyle(Paint.Style.FILL);
+        line.setStrokeWidth(2*dp);
         canvas.drawLine(-68*dp,0,-42*dp,0,line);
         canvas.drawLine(42*dp,0,68*dp,0,line);
-        line.setColor(Math.abs(angle)<1 ? 0xff69ffaf : Color.WHITE);
+        line.setColor(Math.abs(angle)<1 ? 0xff94f4d0 : Color.WHITE);
         canvas.drawText(Math.round(Math.abs(angle))+"°",0,-18*dp,line);
         canvas.rotate(angle);
         canvas.drawLine(-40*dp,0,40*dp,0,line);

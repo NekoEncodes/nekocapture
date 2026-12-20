@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6
+
+- Enumerate physical lens IDs, request specific output routes and show camera ID and focal-length feedback.
+- Add a fallback for selected physical cameras that accept YUV at the requested size but reject JPEG.
+- Add MP shortcuts, per-camera JPEG maxima, maximum sensor pixel mode and saved JPEG dimension checks.
+- Add per-camera optical, electronic and synchronized preview stabilization options with reported mode feedback.
+- Refine the viewfinder gradients and horizon guide. Extend host checks for routing, MP labels and YUV strides.
+
 ## 0.5
 
 - Rebuilt the viewfinder with a full-screen preview, remembered Fit option, mint controls, swipeable modes and compact size and settings panels.

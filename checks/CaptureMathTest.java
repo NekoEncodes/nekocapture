@@ -8,6 +8,35 @@ public final class CaptureMathTest {
     }
 
     public static void main(String[] args) {
+        java.util.SortedMap<Float,String> modules = new java.util.TreeMap<>();
+        modules.put(.6f,"wide");
+        check(CaptureMath.route(modules,"auto",1).equals("auto"));
+        modules.put(1f,"main");
+        modules.put(3f,"tele");
+        modules.put(5f,"long");
+        check(CaptureMath.route(modules,"auto",.6f).equals("wide"));
+        check(CaptureMath.route(modules,"auto",2).equals("main"));
+        check(CaptureMath.route(modules,"auto",3).equals("tele"));
+        check(CaptureMath.route(modules,"auto",4).equals("tele"));
+        check(CaptureMath.route(modules,"auto",5).equals("long"));
+        check(CaptureMath.route(modules,"auto",10).equals("long"));
+        byte[] dst = new byte[12];
+        java.nio.ByteBuffer padded = java.nio.ByteBuffer.wrap(new byte[]{1,2,3,4,0,0,5,6,7,8});
+        PlaneCopy.copy(padded,6,1,4,2,dst,0,1);
+        java.nio.ByteBuffer vu = java.nio.ByteBuffer.wrap(new byte[]{9,10,11,12});
+        PlaneCopy.copy(vu,4,2,2,1,dst,8,2);
+        vu.position(1);
+        PlaneCopy.copy(vu,4,2,2,1,dst,9,2);
+        for (int i=0;i<dst.length;i++) check(dst[i]==i+1);
+        check(CaptureMath.lensFactor(.39f,.66f)==.6f);
+        check(CaptureMath.lensFactor(1.94f,.66f)==3);
+        check(CaptureMath.lensFactor(3.24f,.66f)==5);
+        check(CaptureMath.lensFactor(0,1)==0);
+        check(CaptureMath.lensFactor(1,0)==0);
+        check(CaptureMath.megapixelBadge(4080L*3060)==12);
+        check(CaptureMath.megapixelBadge(8160L*6120)==50);
+        check(CaptureMath.megapixelBadge(16320L*12240)==200);
+        check(CaptureMath.megapixelBadge(8000L*6000)==48);
         check(CaptureMath.previewWidth(1080,2340,.75,true)==1755);
         check(CaptureMath.previewWidth(1080,2340,.75,false)==1080);
         check(CaptureMath.previewWidth(1440,1000,.75,true)==1440);

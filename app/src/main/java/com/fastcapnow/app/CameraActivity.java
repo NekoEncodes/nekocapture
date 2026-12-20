@@ -115,6 +115,8 @@ public class CameraActivity extends Activity {
         });
 
         FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xb5000609,0x00000000,0x00000000,0x00000000,0xbe000508}));
         overlay.setOnApplyWindowInsetsListener((v,insets) -> {
             DisplayCutout cut = insets.getDisplayCutout();
             int top = cut==null ? 0 : cut.getSafeInsetTop();
@@ -129,8 +131,7 @@ public class CameraActivity extends Activity {
         LinearLayout header = row();
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(4),0,dp(4),dp(16));
-        header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x99000000,0x00000000}));
+
         overlay.addView(header,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         LinearLayout infoLine = row();
         TextView brand = label(13);
@@ -155,11 +156,20 @@ public class CameraActivity extends Activity {
         resolution = key("Size","Capture size",v -> showSizes());
         speed = key("FPS","Video frame rate",v -> chooseRate());
         speed.setVisibility(View.GONE);
-        for (Button b : new Button[]{lens,framing,resolution,speed}) weighted(quick,b,42);
+        steady = key("Off","Video stabilization",v -> chooseStabilization());
+        steady.setVisibility(View.GONE);
+        for (Button b : new Button[]{lens,framing,resolution,speed,steady}) {
+            b.setBackground(pill(0x60091219));
+            weighted(quick,b,40);
+        }
         settings = key("","Settings",v -> showSettings());
         settings.setBackground(new FinderArt(FinderArt.Symbol.OPTIONS,false));
         quick.addView(settings,dp(46),dp(44));
         header.addView(quick,-1,dp(48));
+        telemetry = label(12);
+        telemetry.setTextColor(FinderArt.MINT);
+        telemetry.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(telemetry,-1,dp(22));
         meter = label(13);
         meter.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(meter,-1,dp(24));
@@ -182,11 +192,10 @@ public class CameraActivity extends Activity {
         LinearLayout footer = row();
         footer.setOrientation(LinearLayout.VERTICAL);
         footer.setPadding(0,dp(12),0,0);
-        footer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x00000000,0x99000000}));
+
         overlay.addView(footer,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         zoomStrip = row();
-        zoomStrip.setBackground(pill(0xaa101419));
+        zoomStrip.setBackground(pill(0xb012191e));
         footer.addView(zoomStrip,-2,dp(46));
         FrameLayout capture = new FrameLayout(this);
         light = key("","Torch. Tap to toggle. Drag up or down to adjust.",v -> toggleLight(!lit));
@@ -313,16 +322,28 @@ public class CameraActivity extends Activity {
     private void buildStops() {
         stops.clear();
         zoomStrip.removeAllViews();
-        zoomStrip.setVisibility(ratios.size()>1?View.VISIBLE:View.GONE);
-        if (!front && widerRear!=null && selectedId.equals(primaryRear) && ratios.get(0)>=1f) {
-            Button wide = key("UW","Switch to ultrawide",v -> openRear(widerRear,1f));
-            zoomStrip.addView(wide,new LinearLayout.LayoutParams(dp(46),dp(44),1));
+        TreeSet<Float> values = new TreeSet<>();
+        if (front || clip!=null || maxPixels) {
+            for (float ratio : ratios) values.add(ratio*lensBase);
+        } else {
+            values.addAll(lenses.nativeStops.keySet());
+            values.add(1f);
+            if (lenses.auto(selectedId) && ratios.get(0)<1 && values.first()>=1) values.add(ratios.get(0));
+            for (float n : new float[]{2,3,5,10}) {
+                if (n>ratios.get(ratios.size()-1)*lensBase || values.size()>=6) continue;
+                boolean near = false;
+                for (float value : values) if (Math.abs(value/n-1)<.13f) near=true;
+                if (!near) values.add(n);
+            }
         }
-        for (float value : ratios) {
-            if (value>10 && stops.size()>=5) continue;
-            Button item = key("",String.format(Locale.US,"Zoom %.2f times",value),v -> setZoom(value));
+        zoomStrip.setVisibility(values.size()>1 ? View.VISIBLE : View.GONE);
+        for (float value : values) {
+            if (stops.size()>=7 || (value>10 && stops.size()>=5)) continue;
+            boolean physical = !front && lenses.nativeStops.containsKey(value) && clip==null && !maxPixels;
+            Button item = key("",physical ? "Use camera "+lenses.nativeStops.get(value) :
+                    String.format(Locale.US,"Zoom %.2f times",value),v -> routeZoom(value));
             item.setOnLongClickListener(v -> { chooseZoom(); return true; });
-            zoomStrip.addView(item,new LinearLayout.LayoutParams(dp(48),dp(44),1));
+            zoomStrip.addView(item,new LinearLayout.LayoutParams(dp(46),dp(44),1));
             stops.put(value,item);
         }
         updateStops();
@@ -332,16 +353,18 @@ public class CameraActivity extends Activity {
     private void updateStops() {
         float closest = 1f, best = Float.MAX_VALUE;
         for (float value : stops.keySet()) {
-            float distance = Math.abs(value-ratioSetting);
+            float distance = Math.abs(value-ratioSetting*lensBase);
             if (distance<best) { best = distance; closest = value; }
         }
         for (Map.Entry<Float,Button> e : stops.entrySet()) {
             Button item = e.getValue();
             boolean selected = e.getKey()==closest;
             if (!selected && Boolean.FALSE.equals(item.getTag())) continue;
-            float value = selected ? ratioSetting : e.getKey();
+            float value = selected ? ratioSetting*lensBase : e.getKey();
             String number = String.format(Locale.US,"%.2f",value).replaceAll("0+$","").replaceAll("[.]$","");
-            item.setText(number+(selected?"×":""));
+            boolean direct = !front && lenses.nativeStops.containsKey(e.getKey()) && clip==null &&
+                    !maxPixels && !unavailable.contains(lenses.nativeStops.get(e.getKey()));
+            item.setText(number+(selected?"×":direct?"•":""));
             if (!Boolean.valueOf(selected).equals(item.getTag())) {
                 item.setTag(selected);
                 item.setBackground(pill(selected ? FinderArt.MINT : Color.TRANSPARENT));
@@ -374,8 +397,19 @@ public class CameraActivity extends Activity {
         panel.setPadding(dp(16),dp(14),dp(16),dp(14));
         TextView title = label(17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setText(video ? "Video size" : "Photo size");
+        title.setText(video ? "Video size" : "Photo resolution");
         panel.addView(title,-1,dp(34));
+        if (!video) {
+            LinearLayout megapixels = row();
+            panel.addView(megapixels,-1,dp(52));
+            for (Size size : photoModes.quick(selectedSize)) {
+                String badge = PhotoModes.badge(size);
+                chip(megapixels,badge,badge.equals(PhotoModes.badge(selectedSize)),() -> {
+                    dialog.dismiss();
+                    if (generation==token) selectPhotoSize(size);
+                });
+            }
+        }
         LinearLayout options = row();
         panel.addView(options,-1,dp(52));
         List<Size> choices = video ? movies.sizes() : sizes;
@@ -387,7 +421,8 @@ public class CameraActivity extends Activity {
                     aspect>1.95f ? "Tall" : "";
             if (video && !Arrays.asList("UHD","FHD","HD").contains(label)) continue;
             if (label.isEmpty() || !used.add(label)) continue;
-            chip(options,label,size.equals(video?movieSize:selectedSize),() -> {
+            chip(options,label,video ? size.equals(movieSize) :
+                    Math.abs(aspect-(float)selectedSize.getWidth()/selectedSize.getHeight())<.01f,() -> {
                 dialog.dismiss();
                 if (generation!=token) return;
                 if (video) { movieSize = size; fps = prefs.getInt("rate",30); }
@@ -423,6 +458,10 @@ public class CameraActivity extends Activity {
         if (video) chip(actions,"Find 60 fps",false,() -> {
             dialog.dismiss();
             if (token==generation) findSixty();
+        });
+        if (!video) chip(actions,"All lenses",false,() -> {
+            dialog.dismiss();
+            if (token==generation) findSensorSizes();
         });
         chip(actions,"Done",false,dialog::dismiss);
         dialog.setContentView(panel);
@@ -530,64 +569,191 @@ public class CameraActivity extends Activity {
         });
     }
 
-    private String primaryRear, widerRear;
-    private float wideFactor;
+    private LensMap lenses;
+    private String physicalId;
+    private final Set<String> yuvRoutes = new HashSet<>();
+    private boolean softwareJpeg;
+    private String routeKey() { return selectedId+"@"+selectedSize; }
 
-    // Only bridge a separate ultrawide when the main logical camera cannot zoom out.
-    private void bridgeWide(float attempted) {
-        if (front || clip!=null || !settings.isEnabled() || widerRear==null || primaryRear==null) return;
-        if (selectedId.equals(primaryRear) && ratios.get(0)>=1f && attempted<.92f) {
-            openRear(widerRear,Math.max(1f,attempted/wideFactor));
-        } else if (selectedId.equals(widerRear) && attempted*wideFactor>1.05f) {
-            openRear(primaryRear,attempted*wideFactor);
+    private boolean retryYuv() {
+        if (physicalId==null || video || softwareJpeg || selectedSize==null ||
+                area(selectedSize)>16_000_000 || shot!=null) return false;
+        Size[] supported = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                .getOutputSizes(ImageFormat.YUV_420_888);
+        if (supported==null || !Arrays.asList(supported).contains(selectedSize)) return false;
+        if (!yuvRoutes.add(routeKey())) return false;
+        message("Retrying physical camera with local JPEG encoding");
+        restart();
+        return true;
+    }
+    private float lensBase = 1;
+    private PhotoModes photoModes;
+    private boolean maxPixels;
+    private Stabilizer stabilizer;
+    private Button steady;
+    private TextView telemetry;
+    private long lastReading;
+    private String lastPhotoLens = "";
+    private final Set<String> unavailable = new HashSet<>();
+
+    private void discover(CameraManager manager) throws CameraAccessException {
+        if (lenses==null) lenses = new LensMap(manager);
+        cameras.clear();
+        cameras.putAll(lenses.names);
+        if (!cameras.containsKey(selectedId)) {
+            selectedId = lenses.primary!=null ? lenses.primary : cameras.keySet().iterator().next();
+            resetLens();
         }
+        physicalId = lenses.parents.containsKey(selectedId) ? selectedId : null;
+        lensBase = lenses.base(selectedId);
+        lens.setText(cameras.get(selectedId).startsWith("Front")?"Front":
+                lenses.auto(selectedId)?"Auto":"ID "+selectedId);
+        lens.setVisibility(cameras.size()>1 ? View.VISIBLE : View.GONE);
+        telemetry.setText("Opening "+selectedId);
+        lastReading = 0;
     }
 
-    private void openRear(String id,float zoomRatio) {
-        selectedId = id;
-        resetLens();
-        ratioSetting = zoomRatio;
+    private void routeZoom(float target) {
+        if (!zoomStrip.isEnabled()) return;
+        if (!front && clip==null && settings.isEnabled() && !maxPixels) {
+            String id = lenses.best(target);
+            if (id!=null && !id.equals(selectedId) && !unavailable.contains(id)) {
+                selectedId = id;
+                resetLens();
+                ratioSetting = Math.max(1f,target/lenses.base(id));
+                if (lenses.auto(id)) ratioSetting = target;
+                restart();
+                return;
+            }
+        }
+        setZoom(target/lensBase);
+    }
+
+    private void chooseStabilization() {
+        if (stabilizer==null || !video || clip!=null) return;
+        List<Integer> ids = new ArrayList<>(stabilizer.options.keySet());
+        int token = generation;
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel = row();
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(pill(0xf0192025));
+        panel.setPadding(dp(12),dp(14),dp(12),dp(14));
+        TextView title = label(16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setText("Video stabilization");
+        panel.addView(title,-1,dp(32));
+        LinearLayout choices = row();
+        panel.addView(choices,-1,dp(54));
+        for (int mode : ids) {
+            String caption = new String[]{"Off","EIS","Sync","OIS"}[mode];
+            chip(choices,caption,stabilizer.mode==mode,() -> {
+                dialog.dismiss();
+                if (token==generation && mode!=stabilizer.mode) {
+                    prefs.edit().putInt("stab."+selectedId,mode).apply();
+                    restart();
+                }
+            });
+        }
+        String[] descriptions = {"Off  ·  No requested correction","EIS  ·  Electronic video stabilization",
+                "Sync  ·  Stabilized preview and recording","OIS  ·  Optical lens stabilization"};
+        for (int mode : ids) {
+            TextView detail = label(12);
+            detail.setText(descriptions[mode]);
+            if (stabilizer.mode==mode) detail.setTextColor(FinderArt.MINT);
+            panel.addView(detail,-1,dp(24));
+        }
+        dialog.setContentView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        Window w = dialog.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        w.setDimAmount(.2f);
+        w.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        WindowManager.LayoutParams params = w.getAttributes();
+        params.y = dp(80);
+        w.setAttributes(params);
+        dialog.show();
+        w.setLayout(Math.min(dp(450),frame.getWidth()-dp(32)),-2);
+    }
+
+    private void selectPhotoSize(Size size) {
+        selectedSize = size;
+        prefs.edit().putString("photo."+selectedId,size.toString()).apply();
         restart();
     }
 
-    private void discover(CameraManager manager) throws CameraAccessException {
-        cameras.clear();
-        primaryRear = widerRear = null;
-        wideFactor = 1f;
-        float primaryScale = 0;
-        for (String id : manager.getCameraIdList()) {
-            CameraCharacteristics c = manager.getCameraCharacteristics(id);
-            Integer facing = c.get(CameraCharacteristics.LENS_FACING);
-            if (facing==null || facing==CameraCharacteristics.LENS_FACING_EXTERNAL) continue;
-            android.hardware.camera2.params.StreamConfigurationMap streams =
-                    c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
-            if (streams == null || streams.getOutputSizes(ImageFormat.JPEG)==null ||
-                    streams.getOutputSizes(SurfaceHolder.class)==null) continue;
-            float[] focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
-            if (facing==CameraCharacteristics.LENS_FACING_BACK) {
-                android.util.SizeF physical = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
-                float scale = physical!=null && physical.getWidth()>0 && focal!=null && focal.length>0
-                        ? focal[0]/physical.getWidth() : 0;
-                if (primaryRear==null) {
-                    primaryRear = id;
-                    primaryScale = scale;
-                } else if (scale>0 && scale<primaryScale*.85f && scale<primaryScale*wideFactor) {
-                    widerRear = id;
-                    wideFactor = scale/primaryScale;
-                }
-            }
-            String detail = c.getPhysicalCameraIds().size()>1 ? "Automatic" :
-                    focal==null || focal.length==0 ? "Fixed" : focal[0]+" mm";
-            cameras.put(id,(facing==CameraCharacteristics.LENS_FACING_FRONT ? "Front " : "Rear ")+id+"  ·  "+detail);
+    private void findSensorSizes() {
+        List<String> ids = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        List<Size> maximums = new ArrayList<>();
+        CameraManager manager = getSystemService(CameraManager.class);
+        for (String id : cameras.keySet()) {
+            try {
+                PhotoModes modes = new PhotoModes(manager.getCameraCharacteristics(id),!lenses.parents.containsKey(id));
+                Size best = modes.sizes.get(0);
+                ids.add(id);
+                maximums.add(best);
+                labels.add(cameras.get(id)+"\n"+megapixels(best)+"  ·  "+best+
+                        (modes.maximumOnly.contains(best)?"  ·  Max sensor":""));
+            } catch (CameraAccessException | RuntimeException ignored) {}
         }
-        if (!cameras.containsKey(selectedId)) {
-            selectedId = cameras.keySet().iterator().next();
-            for (String id : cameras.keySet()) if (cameras.get(id).startsWith("Rear")) { selectedId = id; break; }
+        choose("Largest reported JPEG per camera",labels.toArray(new String[0]),-1,i -> {
+            selectedId = ids.get(i);
             resetLens();
+            selectPhotoSize(maximums.get(i));
+        });
+    }
+
+    private CaptureResult reportedResult(TotalCaptureResult result) {
+        if (physicalId!=null) {
+            CaptureResult physical = result.getPhysicalCameraResults().get(physicalId);
+            if (physical!=null) return physical;
         }
-        prefs.edit().putString("lens",selectedId).apply();
-        lens.setText(cameras.get(selectedId).startsWith("Front")?"Front":cameras.get(selectedId).contains("Automatic")?"Auto":"Lens "+selectedId);
-        lens.setVisibility(cameras.size()>1 ? View.VISIBLE : View.GONE);
+        return result;
+    }
+
+    private String lensReading(TotalCaptureResult result) {
+        CaptureResult sample = reportedResult(result);
+        String activeId = Build.VERSION.SDK_INT>=29 ?
+                result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) : null;
+        String label;
+        if (physicalId!=null) label = sample!=result ? "Lens "+physicalId : "Requested "+physicalId;
+        else if (activeId!=null) label = "Lens "+activeId;
+        else label = lenses.auto(selectedId) ? "Auto · ID unknown" : "Camera "+selectedId;
+        Float focal = sample.get(CaptureResult.LENS_FOCAL_LENGTH);
+        if (focal!=null && (physicalId==null || sample!=result))
+            label += String.format(Locale.US,"  ·  %.1f mm",focal);
+        if (!lenses.auto(selectedId) && ratioSetting>1.015f)
+            label += String.format(Locale.US,"  ·  %.1f× crop",ratioSetting);
+        return label;
+    }
+
+    private boolean recoverMode() {
+        if (clip!=null || shot!=null) return false;
+        if (retryYuv()) return true;
+        if (maxPixels || (!video && photoModes!=null && selectedSize!=null &&
+                !selectedSize.equals(photoModes.normalDefault))) {
+            maxPixels = false;
+            message("Size rejected · restoring standard JPEG");
+            selectPhotoSize(photoModes.normalDefault);
+            return true;
+        }
+        if (video && stabilizer!=null && stabilizer.mode!=Stabilizer.OFF) {
+            prefs.edit().putInt("stab."+selectedId,Stabilizer.OFF).apply();
+            message("Stabilization rejected · retrying without it");
+            restart();
+            return true;
+        }
+        if (lenses!=null && lenses.primary!=null && selectedId!=null &&
+                !selectedId.equals(lenses.primary) && !front) {
+            unavailable.add(selectedId);
+            message("Camera "+selectedId+" unavailable · returning to main");
+            selectedId = lenses.primary;
+            resetLens();
+            restart();
+            return true;
+        }
+        return false;
     }
 
     private QuickSetup setup;
@@ -819,19 +985,23 @@ public class CameraActivity extends Activity {
             private float attempted;
             private int token;
             @Override public boolean onScaleBegin(ScaleGestureDetector gesture) {
-                attempted = ratioSetting;
+                attempted = ratioSetting*lensBase;
                 token = generation;
                 return zoomStrip.isEnabled() && !ratios.isEmpty();
             }
             @Override public boolean onScale(ScaleGestureDetector gesture) {
                 if (generation!=token) return false;
-                attempted = CaptureMath.zoom(attempted*gesture.getScaleFactor(),
-                        Math.min(ratios.get(0),wideFactor),ratios.get(ratios.size()-1));
-                setZoom(attempted);
+                float min = ratios.get(0)*lensBase, max = ratios.get(ratios.size()-1)*lensBase;
+                if (!front && clip==null && !maxPixels && !lenses.nativeStops.isEmpty()) {
+                    min = Math.min(min,Math.min(1f,lenses.nativeStops.firstKey()));
+                    max = Math.max(max,lenses.nativeStops.lastKey());
+                }
+                attempted = CaptureMath.zoom(attempted*gesture.getScaleFactor(),min,max);
+                setZoom(attempted/lensBase);
                 return true;
             }
             @Override public void onScaleEnd(ScaleGestureDetector gesture) {
-                if (token==generation) bridgeWide(attempted);
+                if (token==generation) routeZoom(attempted);
             }
         });
         GestureDetector taps = new GestureDetector(this,new GestureDetector.SimpleOnGestureListener() {
@@ -923,7 +1093,10 @@ public class CameraActivity extends Activity {
         String torch = light.getVisibility()!=View.VISIBLE ? "Unavailable" :
                 maximum>1 ? "Levels 1–"+maximum : "On/off only";
         String range = ratios.get(0)+"× to "+ratios.get(ratios.size()-1)+"×";
-        String details = cameras.get(selectedId)+"\nAndroid API "+Build.VERSION.SDK_INT+
+        String details = cameras.get(selectedId)+"\nPreview · "+telemetry.getText()+
+            "\nLast photo · "+(lastPhotoLens.isEmpty()?"None":lastPhotoLens)+
+            "\nDirect lens IDs · "+lenses.nativeStops.values()+
+            "\n"+"\nAndroid API "+Build.VERSION.SDK_INT+
             "\nTorch control   ·   "+torch+"\nCamera-reported maximum   ·   "+
             (reportedMax>0 ? Integer.toString(reportedMax) : "Unknown")+
             "\nZoom   ·   "+range+"\nThermal status   ·   "+
@@ -1080,13 +1253,6 @@ public class CameraActivity extends Activity {
         }.start();
     }
 
-    private boolean stabilizationAvailable() {
-        int[] modes = info.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES);
-        if (modes != null) for (int mode : modes)
-            if (mode == CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON) return true;
-        return false;
-    }
-
     private void toggle(String key) {
         prefs.edit().putBoolean(key,!prefs.getBoolean(key,false)).apply();
     }
@@ -1103,6 +1269,7 @@ public class CameraActivity extends Activity {
         Map<String,Runnable> actions = new LinkedHashMap<>();
         actions.put("Setup & storage   ·   "+new MediaDestination(this,prefs).label(),this::showSetup);
         actions.put("Camera   ·   "+cameras.get(selectedId),this::chooseLens);
+        actions.put("Preview   ·   "+(fill?"Full":"Fit"),() -> framing.performClick());
         if (level.available()) actions.put("Level   ·   "+(prefs.getBoolean("level",true) ? "On" : "Off"),() -> {
             prefs.edit().putBoolean("level",!prefs.getBoolean("level",true)).apply();
             level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
@@ -1119,9 +1286,8 @@ public class CameraActivity extends Activity {
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},2);
                 else toggle("audio");
             });
-            if (stabilizationAvailable())
-                actions.put("Stabilization   ·   "+(prefs.getBoolean("steady",false) ? "On" : "Off"),
-                        () -> { toggle("steady"); repeat(); });
+            if (stabilizer.options.size()>1)
+                actions.put("Stabilization   ·   "+stabilizer.options.get(stabilizer.mode),this::chooseStabilization);
         } else {
             actions.put("JPEG size   ·   "+selectedSize,this::chooseSize);
             actions.put("JPEG quality   ·   "+prefs.getInt("quality",95)+"%",
@@ -1182,6 +1348,8 @@ public class CameraActivity extends Activity {
 
     private void resetLens() {
         selectedSize = movieSize = null;
+        photoModes = null;
+        maxPixels = false;
         ratioSetting = 1f;
         exposure = 0;
         whiteBalance = CaptureRequest.CONTROL_AWB_MODE_AUTO;
@@ -1193,7 +1361,7 @@ public class CameraActivity extends Activity {
         ratios.clear();
         nativeZoom = false;
         float low = 1f, high = 1f;
-        if (Build.VERSION.SDK_INT>=30 && info.getAvailableCaptureRequestKeys()
+        if (physicalId==null && Build.VERSION.SDK_INT>=30 && info.getAvailableCaptureRequestKeys()
                 .contains(CaptureRequest.CONTROL_ZOOM_RATIO)) {
             android.util.Range<Float> bounds = info.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
             if (bounds != null) {
@@ -1327,7 +1495,7 @@ public class CameraActivity extends Activity {
     private static long area(Size s) { return (long)s.getWidth()*s.getHeight(); }
 
     private ImageReader reader(Size size,int format) {
-        ImageReader reader = ImageReader.newInstance(size.getWidth(),size.getHeight(),format,3);
+        ImageReader reader = ImageReader.newInstance(size.getWidth(),size.getHeight(),format,maxPixels || softwareJpeg ? 1 : 2);
         int token = generation;
         reader.setOnImageAvailableListener(source -> {
             if (generation != token || (source != jpeg && source != raw)) return;
@@ -1347,10 +1515,14 @@ public class CameraActivity extends Activity {
         try {
             discover(manager);
             updateButtons();
-            String id = selectedId;
-            info = manager.getCameraCharacteristics(id);
+            String id = lenses.parents.getOrDefault(selectedId,selectedId);
+            info = manager.getCameraCharacteristics(selectedId);
+            photoModes = null;
+            softwareJpeg = false;
+            maxPixels = false;
+            stabilizer = new Stabilizer(info,prefs.getInt("stab."+selectedId,
+                    prefs.getBoolean("steady",false)?Stabilizer.VIDEO:Stabilizer.OFF));
             front = info.get(CameraCharacteristics.LENS_FACING)==CameraCharacteristics.LENS_FACING_FRONT;
-            configureZoom();
             rotation = info.get(CameraCharacteristics.SENSOR_ORIENTATION);
             maximum = strength = 1;
             reportedMax = failedFrames = 0;
@@ -1369,26 +1541,28 @@ public class CameraActivity extends Activity {
             if (video) loadMovies(map);
             if (!video) {
                 speed.setVisibility(View.GONE);
-                Size[] normal = map.getOutputSizes(ImageFormat.JPEG);
+                photoModes = new PhotoModes(info,physicalId==null);
                 sizes.clear();
-                sizes.addAll(Arrays.asList(normal));
-                Size[] high = map.getHighResolutionOutputSizes(ImageFormat.JPEG);
-                if (high != null) for (Size size : high)
-                    if (!sizes.contains(size)) sizes.add(size);
-                sizes.sort(Comparator.comparingLong(CameraActivity::area).reversed());
+                sizes.addAll(photoModes.sizes);
                 if (selectedSize==null) {
                     String savedSize = prefs.getString("photo."+selectedId,"");
                     for (Size size : sizes) if (size.toString().equals(savedSize)) selectedSize = size;
                 }
-                if (!sizes.contains(selectedSize))
-                    selectedSize = Collections.max(Arrays.asList(normal),Comparator.comparingLong(CameraActivity::area));
-                resolution.setText(megapixels(selectedSize));
-                jpeg = reader(selectedSize,ImageFormat.JPEG);
-                Size[] rawSizes = map.getOutputSizes(ImageFormat.RAW_SENSOR);
+                if (!sizes.contains(selectedSize)) selectedSize = photoModes.normalDefault;
+                maxPixels = photoModes.maximumOnly.contains(selectedSize);
+                resolution.setText(PhotoModes.badge(selectedSize));
+                softwareJpeg = physicalId!=null && yuvRoutes.contains(routeKey());
+                jpeg = reader(selectedSize,softwareJpeg ? ImageFormat.YUV_420_888 : ImageFormat.JPEG);
+                Size[] rawSizes = maxPixels || physicalId!=null ? null : map.getOutputSizes(ImageFormat.RAW_SENSOR);
                 if (rawSizes != null && rawSizes.length>0)
                     raw = reader(Collections.max(Arrays.asList(rawSizes),
                             Comparator.comparingLong(CameraActivity::area)),ImageFormat.RAW_SENSOR);
             }
+            configureZoom();
+            steady.setVisibility(video && stabilizer.options.size()>1 ? View.VISIBLE : View.GONE);
+            steady.setText(stabilizer.shortName());
+            steady.setTextColor(stabilizer.mode==0 ? Color.WHITE : FinderArt.MINT);
+            framing.setVisibility(video && steady.getVisibility()==View.VISIBLE ? View.GONE : View.VISIBLE);
             Size photo = video ? movieSize : selectedSize;
             Size preview = video ? movies.preview(movieSize,fps) : Collections.min(Arrays.asList(map.getOutputSizes(SurfaceHolder.class)),
                     Comparator.comparingDouble(s -> Math.abs((double)s.getWidth()/s.getHeight()
@@ -1434,7 +1608,7 @@ public class CameraActivity extends Activity {
             level = new LevelView(this);
             level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
             frame.addView(level,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
-        } catch (Exception e) { fail(); }
+        } catch (Exception e) { if (!recoverMode()) fail(); }
     }
 
     private void configure(int token) {
@@ -1448,6 +1622,7 @@ public class CameraActivity extends Activity {
                 public void onConfigured(CameraCaptureSession value) {
                     if (generation != token) { value.close(); return; }
                     session = value;
+                    prefs.edit().putString("lens",selectedId).apply();
                     repeat();
                     if (generation==token && !prefs.getBoolean("setup",false) && !isFinishing()) showSetup();
                 }
@@ -1456,31 +1631,46 @@ public class CameraActivity extends Activity {
                     if (generation == token) fallback(token);
                 }
             };
-            if (video) {
+            if (video || physicalId!=null || maxPixels) {
                 List<android.hardware.camera2.params.OutputConfiguration> streams = new ArrayList<>();
-                for (Surface surface : outputs)
-                    streams.add(new android.hardware.camera2.params.OutputConfiguration(surface));
+                for (Surface surface : outputs) {
+                    android.hardware.camera2.params.OutputConfiguration output =
+                            new android.hardware.camera2.params.OutputConfiguration(surface);
+                    if (physicalId!=null) output.setPhysicalCameraId(physicalId);
+                    if (Build.VERSION.SDK_INT>=31 && maxPixels && surface==jpeg.getSurface())
+                        output.addSensorPixelModeUsed(CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION);
+                    streams.add(output);
+                }
                 android.hardware.camera2.params.SessionConfiguration config =
                         new android.hardware.camera2.params.SessionConfiguration(
                                 android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR,
                                 streams,getMainExecutor(),callback);
-                CaptureRequest.Builder parameters = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
-                parameters.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,movies.range(movieSize,fps));
-                config.setSessionParameters(parameters.build());
+                if (video) {
+                    CaptureRequest.Builder parameters = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+                    parameters.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,movies.range(movieSize,fps));
+                    stabilizer.apply(parameters);
+                    config.setSessionParameters(parameters.build());
+                }
                 device.createCaptureSession(config);
             } else device.createCaptureSession(outputs,callback,main);
         } catch (Exception e) { fallback(token); }
     }
 
     private void fallback(int token) {
-        if (clip != null) { endVideo("Video configuration rejected · try 1080p at 30 fps"); return; }
+        if (clip != null) {
+            if (stabilizer.mode!=Stabilizer.OFF) {
+                prefs.edit().putInt("stab."+selectedId,Stabilizer.OFF).apply();
+                endVideo("Recording setup rejected · stabilization reset, tap REC to retry");
+            } else endVideo("Video configuration rejected · try 1080p at 30 fps");
+            return;
+        }
         if (video && fps==60 && movies.rates(movieSize).contains(30)) {
             fps = 30;
             message("Camera rejected 60 fps · retrying at 30");
             restart();
             return;
         }
-        if (raw == null) { fail(); return; }
+        if (raw == null) { if (!recoverMode()) fail(); return; }
         raw.close();
         raw = null;
         configure(token);
@@ -1488,8 +1678,11 @@ public class CameraActivity extends Activity {
 
     private CaptureRequest.Builder request(int template) throws CameraAccessException {
         CaptureRequest.Builder b = device.createCaptureRequest(template);
+        boolean maximumShot = maxPixels && template==CameraDevice.TEMPLATE_STILL_CAPTURE;
+        if (maximumShot && Build.VERSION.SDK_INT>=31)
+            b.set(CaptureRequest.SENSOR_PIXEL_MODE,CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION);
         applyZoom(b);
-        if (focusArea!=null) {
+        if (!maximumShot && focusArea!=null) {
             if (supportsRegion(CameraCharacteristics.CONTROL_MAX_REGIONS_AF))
                 b.set(CaptureRequest.CONTROL_AF_REGIONS,focusArea);
             if (supportsRegion(CameraCharacteristics.CONTROL_MAX_REGIONS_AE))
@@ -1501,10 +1694,7 @@ public class CameraActivity extends Activity {
             b.set(CaptureRequest.CONTROL_AWB_MODE,whiteBalance);
         if (video) {
             b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,movies.range(movieSize,fps));
-            if (stabilizationAvailable())
-                b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,prefs.getBoolean("steady",false)
-                        ? CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
-                        : CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
+            stabilizer.apply(b);
         }
         int focus = video ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
                 : CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE;
@@ -1526,6 +1716,7 @@ public class CameraActivity extends Activity {
         lens.setEnabled(editable);
         resolution.setEnabled(editable);
         speed.setEnabled(editable);
+        steady.setEnabled(editable);
         zoomStrip.setEnabled(enabled);
         for (int i=0;i<zoomStrip.getChildCount();i++) {
             View button = zoomStrip.getChildAt(i);
@@ -1541,7 +1732,14 @@ public class CameraActivity extends Activity {
     private final CameraCaptureSession.CaptureCallback monitor = new CameraCaptureSession.CaptureCallback() {
         @Override public void onCaptureCompleted(CameraCaptureSession source, CaptureRequest request,
                 TotalCaptureResult result) {
-            if (source == session) failedFrames = 0;
+            if (source!=session) return;
+            failedFrames = 0;
+            long now = SystemClock.elapsedRealtime();
+            if (now-lastReading<350) return;
+            lastReading = now;
+            String line = lensReading(result);
+            if (video) line += "  ·  "+Stabilizer.reported(reportedResult(result));
+            if (!line.contentEquals(telemetry.getText())) telemetry.setText(line);
         }
 
         @Override public void onCaptureFailed(CameraCaptureSession source, CaptureRequest request,
@@ -1552,7 +1750,7 @@ public class CameraActivity extends Activity {
             if (lit) {
                 message("Camera rejected frames · light off");
                 toggleLight(false);
-            } else fail();
+            } else if (!recoverMode()) fail();
         }
     };
 
@@ -1564,7 +1762,7 @@ public class CameraActivity extends Activity {
             if (clip != null) b.addTarget(clip.surface());
             session.setRepeatingRequest(b.build(),monitor,main);
             if (clip != null && !recording()) {
-                try { clip.start(); }
+                try { clip.start(); buildStops(); }
                 catch (RuntimeException e) { endVideo("Could not start recorder"); return; }
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 updateButtons();
@@ -1584,8 +1782,14 @@ public class CameraActivity extends Activity {
                 gauge.setVisibility(View.GONE);
                 message("Dimming unavailable · light off");
                 toggleLight(false);
-            } else fail();
+            } else if (!recoverMode()) fail();
         }
+    }
+
+    private void captureError(Shot current) {
+        current.release();
+        shot = null;
+        if (!recoverMode()) fail();
     }
 
     private void take(boolean pair) {
@@ -1599,33 +1803,38 @@ public class CameraActivity extends Activity {
         shot = current;
         try {
             CaptureRequest.Builder b = request(CameraDevice.TEMPLATE_STILL_CAPTURE);
-            b.set(CaptureRequest.JPEG_ORIENTATION,current.orientation);
-            b.set(CaptureRequest.JPEG_QUALITY,(byte)prefs.getInt("quality",95));
+            if (!softwareJpeg) {
+                b.set(CaptureRequest.JPEG_ORIENTATION,current.orientation);
+                b.set(CaptureRequest.JPEG_QUALITY,(byte)current.quality);
+            }
             b.addTarget(jpeg.getSurface());
             if (pair) b.addTarget(raw.getSurface());
             session.capture(b.build(),new CameraCaptureSession.CaptureCallback() {
                 @Override public void onCaptureCompleted(CameraCaptureSession s,CaptureRequest r,TotalCaptureResult result) {
                     if (shot != current) return;
+                    current.source = lensReading(result);
                     current.result = result;
                     current.finishIfReady();
                 }
                 @Override public void onCaptureFailed(CameraCaptureSession s,CaptureRequest r,CaptureFailure failure) {
-                    if (shot == current) fail();
+                    if (shot == current) captureError(current);
                 }
             },main);
-            main.postDelayed(() -> { if (shot == current) fail(); },10000);
-        } catch (Exception e) { fail(); }
+            main.postDelayed(() -> { if (shot == current) captureError(current); },maxPixels ? 25000 : 10000);
+        } catch (Exception e) { captureError(current); }
     }
 
     private final class Shot {
         final int orientation = fileRotation();
+        final int quality = prefs.getInt("quality",95);
+        String source;
         final boolean pair;
         Image jpg, sensor;
         TotalCaptureResult result;
         Shot(boolean pair) { this.pair = pair; }
 
         boolean accept(Image image) {
-            if (image.getFormat()==ImageFormat.JPEG && jpg==null) jpg = image;
+            if ((image.getFormat()==ImageFormat.JPEG || image.getFormat()==ImageFormat.YUV_420_888) && jpg==null) jpg = image;
             else if (pair && image.getFormat()==ImageFormat.RAW_SENSOR && sensor==null) sensor = image;
             else return false;
             return true;
@@ -1651,6 +1860,12 @@ public class CameraActivity extends Activity {
                 try {
                     File[] files = save(metadata,orientation);
                     release();
+                    BitmapFactory.Options bounds = new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
+                    BitmapFactory.decodeFile(files[0].getPath(),bounds);
+                    String details = source+" · "+(bounds.outWidth>0 ?
+                            bounds.outWidth+"×"+bounds.outHeight : "size unknown");
+                    main.post(() -> lastPhotoLens = details);
                     message = output.publish(files);
                 } catch (Exception e) { message = "Save failed · check free space"; }
                 finally { release(); }
@@ -1677,7 +1892,9 @@ public class CameraActivity extends Activity {
             File negative = new File(dir,name+".dng");
             boolean complete = false;
             try {
-                try (FileOutputStream out = new FileOutputStream(photo)) {
+                if (jpg.getFormat()==ImageFormat.YUV_420_888) {
+                    PhysicalJpeg.write(jpg,photo,quality,orientation);
+                } else try (FileOutputStream out = new FileOutputStream(photo)) {
                     java.nio.ByteBuffer data = jpg.getPlanes()[0].getBuffer();
                     while (data.hasRemaining()) out.getChannel().write(data);
                 }
