@@ -199,7 +199,9 @@ public class CameraActivity extends Activity {
                 holder.addCallback(new SurfaceHolder.Callback() {
                     public void surfaceCreated(SurfaceHolder h) {}
                     public void surfaceDestroyed(SurfaceHolder h) {
-                        if (token == generation) closeCamera();
+                        if (token == generation) main.post(() -> {
+                            if (token == generation) { closeCamera(); start(); }
+                        });
                     }
                     public void surfaceChanged(SurfaceHolder h,int f,int w,int height) {
                         if (token != generation || !opening) return;
@@ -300,7 +302,7 @@ public class CameraActivity extends Activity {
     }
 
     private void take(boolean pair) {
-        if (session == null || shot != null) return;
+        if (session == null || shot != null || saving.contains(jpeg)) return;
         if (pair && raw == null) { status.setText("RAW unavailable · tap for JPEG"); return; }
         enable(false);
         status.setText("Capturing…");
