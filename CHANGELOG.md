@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3
+
+- Added H.264 MP4 recording, optional microphone audio, adjustable light during capture, video sizes and frame rate selection.
+- Added pinch zoom, step buttons, presets, 1× reset and a crop fallback for older cameras.
+- Added a clock, free storage, elapsed recording time, time remaining estimate and low-space recording stop.
+- Added photo and video settings, grid, camera capability information and a reset option.
+- Bounded torch requests, added light timeouts and Android 10+ thermal checks, and added host checks for capture calculations.
+
 ## 0.2
 
 - Added JPEG resolution selection with pixel dimensions and megapixel counts.

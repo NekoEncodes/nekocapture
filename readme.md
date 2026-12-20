@@ -1,79 +1,90 @@
 # nekoCapture
 
-A small, offline Android camera for close-ups and low-light photos. Adjust the rear light while you frame the shot, then tap for JPEG or hold for RAW + JPEG.
+An offline Android camera for close-ups and low-light photos and videos. Frame the shot, pinch to zoom and adjust the rear light as you go.
 
-**[Download nekoCapture 0.2 for Android](https://github.com/NekoEncodes/nekocapture/raw/04e1fde3db584ad4a9a17c1010beb09d21402c42/downloads/nekoCapture-0.2.apk)** · [What's new](CHANGELOG.md) · [Camera source](app/src/main/java/com/fastcapnow/app/CameraActivity.java)
+**[Download nekoCapture 0.3](downloads/nekoCapture-0.3.apk?raw=true)** · [Changelog](CHANGELOG.md) · [Source](app/src/main/java/com/fastcapnow/app) · [Checks](checks/CaptureMathTest.java)
 
-Android 9+ · Portrait orientation · Rear cameras · Debug build
+Android 9+ · Rear cameras · Portrait · Debug build for device testing
 
 ## Install or update
 
-Open the downloaded APK on your phone, choose Install or Update, then grant camera access. The 0.2 download uses the same signing certificate as the original 0.1 debug APK. If Android reports a signature conflict, back up your photos before removing any installed version.
+Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-To install from a computer with ADB, run `adb install -r nekoCapture-0.2.apk`.
+The 0.3 download uses the same package and signing certificate as the earlier 0.1 and 0.2 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.3.apk`.
 
 <details>
-<summary>Verify the APK</summary>
+<summary>Verify the download</summary>
 
-SHA-256 for the 0.2 download
+Run `sha256sum nekoCapture-0.3.apk` and compare the SHA-256 digest.
 
 ```text
-df16e2baff1f66d64dfc88b6db52d47231005f2dcc18caf2403ec434a4d1cd90
+82a54dc917560a439a0168d4794e2a0c9c571da6a6a1e52a092b3763ad345d14
 ```
 
-Run `sha256sum nekoCapture-0.2.apk` and compare the result. The signature was verified during packaging. This build is intended for testing.
+Run `apksigner verify --print-certs nekoCapture-0.3.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
-## Take a photo
+## Shoot
 
-| Control | What it does |
+| Control | How to use it |
 | --- | --- |
-| **MP** | Pick a JPEG resolution by megapixels and exact pixel dimensions. Changing size resets the light. |
-| **Lens** | Switch between rear cameras Android exposes separately. Switching resets resolution, zoom and light. |
-| **×** | Choose a supported zoom preset on Android 11+. The phone may switch lenses automatically or crop digitally. |
-| **Light** | Toggle continuous illumination. On supported Android 15+ cameras, drag the slider to change brightness. |
-| **Tap shutter** | Save a JPEG at the selected resolution. |
-| **Hold shutter** | Save a DNG and JPEG with matching names when RAW is available. The MP setting only affects JPEG. |
+| Photo | Tap the shutter for JPEG. Hold for paired DNG and JPEG where RAW is available. Tap during a countdown to cancel. |
+| Video | Tap Video, then REC. Tap STOP to save H.264 MP4. Leaving the app ends recording. Very short clips can fail before the first keyframe. |
+| Zoom | Pinch, tap − or +, tap the ratio to select a preset or tap 1× to reset. Works during recording. Zoom below 1× depends on camera support. |
+| Lens | Select a separately exposed rear camera. A logical camera may switch lenses automatically or crop digitally. |
+| Resolution | Choose JPEG dimensions or a video size. RAW uses its own native size. Set size, camera and frame rate before recording. |
+| Light | Toggle continuous illumination or drag the brightness slider in photo or video, including while recording. The light resets when the camera reopens. |
+| Status | See local time, free space, elapsed recording time and estimated recording time left. The estimate uses target bitrate, audio and overhead. Actual file sizes vary. |
 
-Exposure is automatic. Continuous autofocus is used when available. The app requests the same torch level during preview and capture.
+Video mode filters advertised camera sizes, target frame rates and AVC encoder capabilities up to 3840 × 2160 and 60 fps. Some combinations can still fail or deliver fewer frames. Try 1080p at 30 fps if available. Recording requires over 144 MiB free at startup and attempts to stop at 128 MiB free. Keep extra space available.
 
-## Find your photos
+## Settings
 
-Photos stay in the app's Pictures folder and do not appear automatically in your gallery. Some file managers restrict access to Android/data.
+- **Photo** offers JPEG quality, size and a 0, 2, 5 or 10 second timer.
+- **Video** offers resolution, target frame rate, microphone and stabilization where supported.
+- **Both** offer lens, exposure compensation, white balance presets, thirds grid, light timeout, Camera info and reset where applicable. Exposure and focus remain automatic.
+- Microphone preference, timer, quality, grid, stabilization and light timeout persist locally. Lens-dependent settings reset when switching cameras.
 
-**Copy your photos before uninstalling or clearing app data.** With USB debugging enabled and your computer authorized, run
+## How the light works
+
+Open **Settings → Camera info** to see the selected camera's reported maximum, zoom range and available controls. The slider requires Android 15+ and support for Camera2 [torch strength](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#FLASH_STRENGTH_LEVEL). Other flash-equipped cameras retain on/off where possible.
+
+The app requests integer steps from 1 through the camera's reported maximum. It has no voltage, current or lumen controls. Turning the light off resets the adjustable level to 1. The light times out after 120 seconds by default. Select 30, 60, 120 or 300 seconds in Settings. Moving the slider does not extend the timer.
+
+On Android 10+ the app checks the [system thermal status](https://developer.android.com/reference/android/os/PowerManager#getCurrentThermalStatus()) when switching on and periodically during use. It requests light shutoff at moderate throttling or higher. This is a device-wide signal, not an LED thermometer. Android 9 has the timer only. Camera firmware may limit or ignore a request. Stop use if the phone gets unusually hot.
+
+## Privacy and files
+
+The [manifest](app/src/main/AndroidManifest.xml) declares camera and optional microphone access. No internet permission, ads, accounts, analytics, cloud upload or third-party runtime SDKs. Android backup is disabled.
+
+Images and videos stay in the app's external files directory. Gallery apps and file managers may not show them. **Uninstalling or clearing app data can remove your files.** Copy them first using an authorized ADB connection.
 
 ```sh
 adb pull /sdcard/Android/data/com.fastcapnow.app/files/Pictures/ ./nekoCapture-photos/
+adb pull /sdcard/Android/data/com.fastcapnow.app/files/Movies/ ./nekoCapture-videos/
 ```
 
-## Camera support
+## Build and check
 
-The Galaxy S26 Ultra and S26+ are the primary targets. Physical device testing is pending. Available controls depend on what each camera exposes through Camera2.
-
-- A missing Lens button means only one rear camera is independently accessible. Check the zoom menu for other fields of view.
-- The slider requires adjustable torch strength in capture requests. Cameras with basic torch support retain the on/off button.
-- The MP menu lists standard and high-resolution JPEG sizes advertised by the selected camera. Access to 50 MP or 200 MP modes is device-dependent.
-- If a camera rejects simultaneous RAW and JPEG capture, the app retries with JPEG only. If the camera becomes unavailable, tap the status message to retry with defaults.
-
-## Privacy
-
-The [manifest](app/src/main/AndroidManifest.xml) requests only camera permission. The app has no internet permission, ads, analytics, accounts, cloud uploads or third-party runtime SDKs. Android backup is disabled.
-
-## Build from source
-
-Use JDK 17, Android SDK 35 and Gradle 8.11.1. From the repository root, run
+Use JDK 17, Android SDK 35 and Gradle 8.11.1. From the repository root run
 
 ```sh
+mkdir -p build/checks
+javac -d build/checks app/src/main/java/com/fastcapnow/app/CaptureMath.java checks/CaptureMathTest.java
+java -cp build/checks com.fastcapnow.app.CaptureMathTest
 gradle assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The [Android APK workflow](.github/workflows/android.yml) also builds a debug APK. Successful [Actions runs](https://github.com/NekoEncodes/nekocapture/actions/workflows/android.yml) provide a zipped artifact named `nekoCapture`. Local and CI builds may use different signing keys, so they may require a separate installation.
+The output is `app/build/outputs/apk/debug/app-debug.apk`. The [Android APK workflow](.github/workflows/android.yml) also builds a debug artifact. Local and CI signing keys may differ from the published download.
 
-## Help test nekoCapture
+## Device test checklist
 
-Try two JPEG sizes and check saved dimensions. Compare preview and capture framing across lenses and zoom presets. Check DNG orientation, light brightness and whether the light turns off when leaving the app.
+Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains unverified. Host checks cover the math for limits, timers, bitrate and storage estimates.
 
-[Report an issue](https://github.com/NekoEncodes/nekocapture/issues) with your phone model, Android version, camera ID, resolution and steps to reproduce.
+1. Check Camera info. Select a 30-second light timeout and try the lowest level on a stationary object.
+2. Record a short silent video. Zoom both ways and change brightness by one step. Check playback, orientation, timer and saved size.
+3. Check timeout during recording, then stop. Confirm the light is off after leaving the app. Test microphone denial and a separate opt-in clip.
+4. Compare two JPEG sizes, test RAW pairing and try another camera if exposed. If a configuration fails, tap the status message to retry.
+
+[Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.
