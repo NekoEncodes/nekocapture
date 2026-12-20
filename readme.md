@@ -2,7 +2,7 @@
 
 A small, offline Android camera for close-ups and low-light photos. Adjust the rear light while you frame the shot, then tap for JPEG or hold for RAW + JPEG.
 
-**[Download nekoCapture 0.2 for Android](https://github.com/NekoEncodes/nekocapture/raw/refs/heads/main/downloads/nekoCapture-0.2.apk)** · [What's new](CHANGELOG.md) · [Camera source](app/src/main/java/com/fastcapnow/app/CameraActivity.java)
+**[Download nekoCapture 0.2 for Android](https://github.com/NekoEncodes/nekocapture/raw/04e1fde3db584ad4a9a17c1010beb09d21402c42/downloads/nekoCapture-0.2.apk)** · [What's new](CHANGELOG.md) · [Camera source](app/src/main/java/com/fastcapnow/app/CameraActivity.java)
 
 Android 9+ · Portrait orientation · Rear cameras · Debug build
 
