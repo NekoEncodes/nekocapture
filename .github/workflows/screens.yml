@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: eebfd0e3c78c241e6b799d33ddaf22d41da18e2b
+          ref: 490fab3277196c69e4b0ab164fdcf8beb3942e7a
       - name: Launch Android and capture the UI
         run: |
           set -eu
@@ -43,7 +43,7 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell am force-stop com.google.android.apps.nexuslauncher
-          adb install -g downloads/nekoCapture-0.8.apk
+          adb install -g downloads/nekoCapture-0.9.apk
           adb shell am start -W -n com.fastcapnow.app/.CameraActivity
           sleep 6
           python3 - <<'PY'
@@ -92,28 +92,17 @@ jobs:
               touch(360,1350)
               time.sleep(5)
               shot('photo')
-              touch(237,96)
+              touch(360,96)
               shot('looks')
               back()
-              ensure()
-              touch(320,177)
+              time.sleep(2)
+              touch(360,178)
               shot('sizes')
               back()
-              ensure()
-              touch(457,1495)
-              time.sleep(4)
-              shot('video')
-              touch(315,180)
-              shot('quality')
-              back()
-              ensure()
-              touch(647,182)
-              shot('settings')
-              adb('shell','input','swipe',365,1310,365,390,480)
-              time.sleep(1)
-              shot('settingsBottom')
-              if tap('Report a bug'):
-                  shot('report')
+              time.sleep(2)
+              touch(110,1350)
+              shot('gallery')
+              print(adb('shell','dumpsys','activity','activities').decode().split('mResumedActivity')[-1][:160])
           else:
               shot('startup')
           PY
