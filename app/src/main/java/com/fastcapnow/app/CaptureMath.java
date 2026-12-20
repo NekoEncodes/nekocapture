@@ -35,6 +35,34 @@ final class CaptureMath {
         return (int)Math.round(frames*1000d/durationMs);
     }
 
+    static String route(java.util.SortedMap<Float,String> nativeStops,String primary,float target) {
+        String choice = primary;
+        float best = 0;
+        for (java.util.Map.Entry<Float,String> e : nativeStops.entrySet()) {
+            if (e.getKey()<=target*1.015f && e.getKey()>best) {
+                choice = e.getValue();
+                best = e.getKey();
+            }
+        }
+        if (best<.9f && target>=1f) return primary;
+        return choice;
+    }
+
+    static float lensFactor(float scale,float baseline) {
+        if (!(scale>0 && baseline>0)) return 0;
+        float ratio = scale/baseline;
+        if (!Float.isFinite(ratio) || ratio<.25f || ratio>20f) return 0;
+        for (float typical : new float[]{.5f,.6f,1f,2f,3f,5f,10f})
+            if (Math.abs(ratio/typical-1)<.075f) return typical;
+        return Math.round(10*ratio)/10f;
+    }
+
+    static int megapixelBadge(long pixels) {
+        if (pixels>=198000000 && pixels<203000000) return 200;
+        if (pixels>=49500000 && pixels<50750000) return 50;
+        return Math.max(1,Math.round(pixels/1000000f));
+    }
+
     static int previewWidth(int width,int height,double aspect,boolean fill) {
         int fitHeight = fill ? (int)Math.ceil(height*aspect) : (int)Math.floor(height*aspect);
         return fill ? Math.max(width,fitHeight) : Math.min(width,fitHeight);

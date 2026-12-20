@@ -2,7 +2,7 @@
 
 An offline Android camera for close-ups and low-light photos and videos. Frame the shot, pinch to zoom and adjust the rear light as you go.
 
-**[Download nekoCapture 0.5](downloads/nekoCapture-0.5.apk?raw=true)** · [Changelog](CHANGELOG.md) · [Source](app/src/main/java/com/fastcapnow/app) · [Checks](checks/CaptureMathTest.java)
+**[Download nekoCapture 0.6](downloads/nekoCapture-0.6.apk?raw=true)** · [Changelog](CHANGELOG.md) · [Source](app/src/main/java/com/fastcapnow/app) · [Checks](checks/CaptureMathTest.java)
 
 Android 9+ · Front and rear cameras · Portrait controls · Debug build for device testing
 
@@ -10,18 +10,18 @@ Android 9+ · Front and rear cameras · Portrait controls · Debug build for dev
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.5 download uses the same package and signing certificate as the earlier 0.1 through 0.4 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.5.apk`.
+The 0.6 download uses the same package and signing certificate as the earlier 0.1 through 0.5 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.6.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.5.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.6.apk` and compare the SHA-256 digest.
 
 ```text
-499685dd5f9db0c9e3317b2e80927a792802637cf7be5a16b1077b32f8a47584
+5d098e48227e6ba044040f4455215d8ff4f759ad3d2edd7dd9cb82693a04ae8d
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.5.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.6.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
@@ -35,10 +35,36 @@ The camera opens in **Full**. It fills the screen by cropping the preview withou
 
 - Tap **Photo** or **Video**, or swipe left for video and right for photo. The big center button captures or records. Hold it in Photo for RAW + JPEG where available.
 - Tap the lightning bolt beside the shutter to toggle the torch. Press and slide up to brighten, down to dim. The vertical gauge disappears when released. Start on the button, not on the preview.
-- Pinch on the preview or tap a zoom stop. Hold a stop for the complete range of presets. Camera2 can use optical switching or digital cropping. A ratio is a magnification request and does not guarantee a particular lens.
-- When the main camera cannot zoom below 1× and a separate wider rear camera is identifiable, **UW** provides a shortcut. Pinching past the lower limit and releasing can reopen the wider camera. Pinching back in can return to the main camera. Separate cameras have their own zoom scales and reopening resets the light. While recording, only zoom within the current camera session is available.
-- Tap the circular arrows for front/rear or hold them for all exposed cameras. The upper camera button also opens the list.
-- Tap the MP or video size button for common aspect ratios or resolutions, available frame rates and **All sizes**. Tap the four dots for settings.
+- Tap a **dotted zoom stop** to request an exposed physical camera. The app estimates the stop from lens focal length and sensor width. Other stops can use digital cropping. Pinch to adjust, then release to request the closest suitable rear camera. Hold a stop for local zoom presets.
+- Select **Auto** in the camera list to return control to Android. Tap the circular arrows for front/rear or hold them for the full list. The upper camera button also opens the list.
+- Tap the MP or video size button for quick choices. The four dots open Settings. If the video stabilization button replaces the framing control, use **Settings → Preview** for Fit or Full.
+
+## Verify the lens
+
+Watch the mint readout below the controls. It shows the camera ID and reported focal length in millimeters when available. **Requested** means the app targeted a physical output but received no corresponding physical result. **Auto · ID unknown** means the device did not identify the active module. Check **Settings → Camera info → Last photo** for the capture readout and actual decoded JPEG dimensions.
+
+Camera2 may expose individual cameras separately or as [physical outputs of a logical camera](https://developer.android.com/media/camera/camera2/multi-camera). The app tries both. Some modules are private or reject particular stream combinations. For a routed camera rejecting JPEG, the app can retry at the same size using supported YUV frames up to 16 MP and encode JPEG locally. These files have limited metadata. Unsupported modes may fall back to the standard size or main camera. Check the readout after switching.
+
+Changing cameras reopens the preview and resets the torch. Select your camera before recording. During a clip, zoom remains in the current session. A fixed module can only crop digitally, while Auto may choose another lens. Maximum-resolution stills also keep the selected camera.
+
+## Megapixels
+
+Tap the MP badge for up to four quick resolution choices and aspect ratios. **All sizes** lists exact dimensions. **All lenses** lists the largest reported JPEG on each camera and lets you select it.
+
+The app checks standard and high-resolution JPEG sizes, plus the maximum sensor pixel mode where exposed on Android 12+ for independently opened devices. It requests maximum pixel mode only for the still output. Labels such as 12M, 50M or 200M describe approximate megapixels. The app does not enlarge photos to invent a missing sensor mode. RAW pairing is disabled for maximum-only outputs and physical streams routed through another camera.
+
+## Video stabilization
+
+Tap **Steady** or the active mode at the top of Video before pressing REC. Options are filtered per camera. The selection is saved for that camera.
+
+| Choice | Request |
+| --- | --- |
+| Off | Disable controllable stabilization |
+| OIS | Optical lens stabilization |
+| EIS | Electronic video stabilization |
+| Sync | Stabilized preview and recording where available on Android 13+ |
+
+The viewfinder displays the reported stabilization state when provided. A device can ignore a request at some resolutions or rates. If the session is rejected, stabilization resets and the app may ask you to retry. Sync does not implement Samsung's proprietary horizon lock.
 
 ## Find 60 fps
 
@@ -102,7 +128,7 @@ Use JDK 17, Android SDK 35 and Gradle 8.11.1. From the repository root run
 
 ```sh
 mkdir -p build/checks
-javac -d build/checks app/src/main/java/com/fastcapnow/app/CaptureMath.java checks/CaptureMathTest.java
+javac -d build/checks app/src/main/java/com/fastcapnow/app/CaptureMath.java app/src/main/java/com/fastcapnow/app/PlaneCopy.java checks/CaptureMathTest.java
 java -cp build/checks com.fastcapnow.app.CaptureMathTest
 gradle assembleDebug
 ```
