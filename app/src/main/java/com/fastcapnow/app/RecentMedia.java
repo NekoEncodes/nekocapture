@@ -1,7 +1,7 @@
 package com.fastcapnow.app;
 
 import android.app.Activity;
-import android.app.Dialog;
+
 import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
@@ -26,13 +26,13 @@ final class RecentMedia {
     private final List<String> entries=new ArrayList<>();
     private int request;
     private List<String> earlier;
-    private Dialog dialog;
+
 
     RecentMedia(Activity host,Runnable beforeOpen) {
         this.host=host;
         button=new ImageButton(host);
         button.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        button.setContentDescription("Recent photos and videos");
+        button.setContentDescription("Open gallery");
         GradientDrawable circle=new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(0xcf14191f);
@@ -45,13 +45,23 @@ final class RecentMedia {
         button.setForeground(rim);
         placeholder();
         button.setOnClickListener(v -> {
-            if (entries.isEmpty()) {
-                Toast.makeText(host,"Your next photo or video will appear here",Toast.LENGTH_SHORT).show();
-                return;
-            }
             beforeOpen.run();
-            new Viewer();
+            if (launch(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_GALLERY))) return;
+            if (!entries.isEmpty()) {
+                String entry=entries.get(0);
+                Uri uri=Uri.parse(entry.substring(1));
+                if ("content".equals(uri.getScheme()) && launch(new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri,entry.startsWith("V")?"video/mp4":"image/jpeg")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))) return;
+            }
+            if (!launch(new Intent(Intent.ACTION_VIEW,MediaStore.Images.Media.EXTERNAL_CONTENT_URI)))
+                Toast.makeText(host,"No gallery app available",Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private boolean launch(Intent intent) {
+        try { host.startActivity(intent); return true; }
+        catch (ActivityNotFoundException | SecurityException unavailable) { return false; }
     }
 
     private int dp(int n) { return Math.round(n*host.getResources().getDisplayMetrics().density); }
@@ -157,81 +167,5 @@ final class RecentMedia {
         });
     }
 
-    void pause() { if (dialog!=null) dialog.dismiss(); }
-    void close() { pause(); request++; worker.shutdownNow(); }
-
-    private final class Viewer {
-        final List<String> items=new ArrayList<>(entries);
-        final Dialog window=new Dialog(host,android.R.style.Theme_Material_NoActionBar);
-        final FrameLayout content=new FrameLayout(host);
-        final TextView counter=new TextView(host);
-        final Button older=new Button(host), newer=new Button(host);
-        VideoView player;
-        int index,load;
-
-        Viewer() {
-            dialog=window;
-            LinearLayout body=new LinearLayout(host);
-            body.setOrientation(LinearLayout.VERTICAL);
-            body.setBackgroundColor(Color.BLACK);
-            body.setFitsSystemWindows(true);
-            body.addView(content,new LinearLayout.LayoutParams(-1,0,1));
-            LinearLayout bar=new LinearLayout(host);
-            Button done=new Button(host);
-            older.setText("Older");
-            newer.setText("Newer");
-            done.setText("Done");
-            done.setTextColor(FinderArt.MINT);
-            counter.setGravity(Gravity.CENTER);
-            for (View v:new View[]{older,counter,newer,done}) bar.addView(v,new LinearLayout.LayoutParams(0,dp(60),1));
-            body.addView(bar,-1,-2);
-            older.setOnClickListener(v -> show(index+1));
-            newer.setOnClickListener(v -> show(index-1));
-            done.setOnClickListener(v -> window.dismiss());
-            window.setContentView(body);
-            window.setOnDismissListener(d -> { stop(); dialog=null; });
-            window.show();
-            show(0);
-        }
-
-        void stop() {
-            load++;
-            if (player!=null) player.stopPlayback();
-            player=null;
-            content.removeAllViews();
-        }
-
-        void show(int next) {
-            stop();
-            index=next;
-            int token=load;
-            older.setEnabled(index+1<items.size());
-            newer.setEnabled(index>0);
-            counter.setText((index+1)+" / "+items.size());
-            String entry=items.get(index);
-            if (entry.startsWith("V")) {
-                player=new VideoView(host);
-                content.addView(player,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
-                player.setMediaController(new MediaController(host));
-                player.setOnErrorListener((v,a,b) -> { if (token==load) counter.setText("Unavailable"); return true; });
-                player.setVideoURI(Uri.parse(entry.substring(1)));
-                player.setOnPreparedListener(v -> { if (token==load) player.seekTo(1); });
-                // VideoView handles tap-to-show transport controls and seeking.
-                player.setContentDescription("Tap for playback controls");
-                counter.setText("▶  "+(index+1)+" / "+items.size());
-                return;
-            }
-            ImageView picture=new ImageView(host);
-            picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            content.addView(picture,-1,-1);
-            worker.execute(() -> {
-                Bitmap bitmap=image(entry,2048);
-                host.runOnUiThread(() -> {
-                    if (token!=load || !window.isShowing()) return;
-                    if (bitmap==null) counter.setText("Unavailable");
-                    else picture.setImageBitmap(bitmap);
-                });
-            });
-        }
-    }
+    void close() { request++; worker.shutdownNow(); }
 }

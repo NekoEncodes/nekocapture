@@ -76,6 +76,24 @@ final class CaptureMath {
         return (int)Math.min(max,Math.max(0L,(long)initial+delta));
     }
 
+    // Count only new, matched frames. A stale converged result can precede the preflash.
+    static final class Metering {
+        final boolean held;
+        boolean precapture;
+        long first=-1;
+        int settled;
+        Metering(boolean held) { this.held=held; }
+
+        boolean ready(long now,boolean busy,boolean stable,boolean charging) {
+            if (first<0) first=now;
+            if (busy) precapture=true;
+            if (busy || charging || !stable) { settled=0; return false; }
+            settled++;
+            long delay=held?240:precapture?0:400;
+            return settled>=3 && now-first>=delay;
+        }
+    }
+
     static int torchLevel(int requested, int maximum) {
         if (maximum <= 1) return 0; // Do not send a manual strength key.
         return Math.max(1, Math.min(requested, maximum));

@@ -108,6 +108,25 @@ public final class CaptureMathTest {
             check(CaptureMath.remaining(space,49766400,false)<=silent);
             last = silent;
         }
+        CaptureMath.Metering hold=new CaptureMath.Metering(true);
+        for (int t=0;t<240;t+=30) check(!hold.ready(t,false,true,false));
+        check(hold.ready(240,false,true,false));
+        check(!hold.ready(270,false,true,true));
+        check(!hold.ready(300,false,true,false));
+        check(!hold.ready(330,false,true,false));
+        check(hold.ready(360,false,true,false));
+        CaptureMath.Metering flash=new CaptureMath.Metering(false);
+        check(!flash.ready(0,false,true,false));
+        check(!flash.ready(45,false,true,false));
+        check(!flash.ready(95,false,true,false));
+        check(!flash.ready(120,true,true,false));
+        check(!flash.ready(160,false,false,false));
+        check(!flash.ready(200,false,true,false));
+        check(!flash.ready(240,false,true,false));
+        check(flash.ready(280,false,true,false));
+        CaptureMath.Metering noPre=new CaptureMath.Metering(false);
+        for (int t=0;t<400;t+=20) check(!noPre.ready(t,false,true,false));
+        check(noPre.ready(400,false,true,false));
         System.out.println(cases+" checks passed");
     }
 }
