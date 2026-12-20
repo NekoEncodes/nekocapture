@@ -1,0 +1,178 @@
+# nekoCapture guide
+
+[Back to the app](readme.md) · [Download 0.8](downloads/nekoCapture-0.8.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+
+## Install or update
+
+Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
+
+The 0.8 download uses the same package and signing certificate as the earlier 0.1 through 0.7 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.8.apk`.
+
+<details>
+<summary>Verify the download</summary>
+
+Run `sha256sum nekoCapture-0.8.apk` and compare the SHA-256 digest.
+
+```text
+dc45b57ab671957be84e3aa6e4d479ec7a24e4cbd7225cd72da9b621d6e9218d
+```
+
+Run `apksigner verify --print-certs nekoCapture-0.8.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+
+</details>
+
+## First launch
+
+Choose where to save new captures, which mode to open in, video codec, preferred rate, microphone, level and grid. Tap Apply. Use **Settings → Setup & storage** to revisit these choices. Your existing files stay where they are. The app remembers the last lens and selected sizes when possible.
+
+## Viewfinder
+
+The camera opens in **Full**. It fills the screen by cropping the preview without stretching it. Use **Settings → Preview** to switch to **Fit** and see the entire preview. Your selection is remembered. Changing this view does not crop the saved photo or video. For careful framing use Fit, especially with a 4:3 sensor on a tall phone.
+
+- Tap **Photo** or **Video**, or swipe left for video and right for photo. The big center button captures or records. Hold it in Photo for RAW + JPEG where available.
+- Tap the lightning bolt beside the zoom strip to toggle the torch. Press and slide up to brighten, down to dim. The vertical gauge disappears when released. Start on the button.
+- Tap a **dotted zoom stop** to request an exposed physical camera. The app estimates the stop from lens focal length and sensor width. Other stops can use digital cropping. Pinch to adjust, then release to request the closest suitable rear camera. Hold a stop for local zoom presets.
+- Select **Auto** in the camera list to return control to Android. Tap the circular arrows for front/rear or hold them for the full list. The upper camera button also opens the list.
+- Tap the MP or video size button for quick choices. The four dots open Settings. Use **Settings → Preview** for Fit or Full.
+
+## Recent captures
+
+Tap the circle to the left of the shutter. It shows the newest accessible photo or video frame, or a picture icon if empty. **Older** and **Newer** browse up to 60 recent items. Tap a video for playback controls. **Done** returns to the camera.
+
+The viewer can find earlier app-folder captures and, on Android 11+, the app's own accessible Gallery exports. Previous custom-folder captures from before 0.7 may be missing. The viewer shows the JPEG for a RAW pair.
+
+## Verify the lens
+
+The camera picker uses names such as Auto, Ultra wide, Main, Tele and Selfie. Lens names and zoom stops are estimates based on camera metadata. Open **Settings → Camera info** for camera IDs and the reported focal length in millimeters when available. **Requested** means the app targeted a physical output but received no corresponding physical result. **Auto · ID unknown** means the device did not identify the active module. Check **Settings → Camera info → Last photo** for the capture readout and actual decoded JPEG dimensions.
+
+Camera2 may expose individual cameras separately or as [physical outputs of a logical camera](https://developer.android.com/media/camera/camera2/multi-camera). The app tries both. Some modules are private or reject particular stream combinations. For a routed camera rejecting JPEG, the app can retry at the same size using supported YUV frames up to 16 MP and encode JPEG locally. These files have limited metadata. Unsupported modes may fall back to the standard size or main camera. Check the readout after switching.
+
+Changing cameras reopens the preview and resets the torch. Select your camera before recording. During a clip, zoom remains in the current session. A fixed module can only crop digitally, while Auto may choose another lens. Maximum-resolution stills also keep the selected camera.
+
+## Megapixels
+
+Tap the MP badge for up to four quick resolution choices and aspect ratios. **All sizes** lists exact dimensions. **All lenses** lists the largest reported JPEG on each camera and lets you select it.
+
+The app checks standard and high-resolution JPEG sizes, plus the maximum sensor pixel mode where exposed on Android 12+ for independently opened devices. It requests maximum pixel mode only for the still output. Labels such as 12M, 50M or 200M describe approximate megapixels. The app does not enlarge photos to invent a missing sensor mode. RAW pairing is disabled for maximum-only outputs and physical streams routed through another camera.
+
+## Video stabilization
+
+Tap **Steady** or the active mode at the top of Video before pressing REC. Options are filtered per camera. The selection is saved for that camera.
+
+| Choice | Request |
+| --- | --- |
+| Off | Disable controllable stabilization |
+| Lens | Optical lens stabilization |
+| Smooth | Electronic video stabilization |
+| Live | Stabilized preview and recording where available on Android 13+ |
+
+**Settings → Camera info** shows the reported stabilization state when provided. A device can ignore a request at some resolutions or rates. If the session is rejected, stabilization resets and the app may ask you to retry. Live does not implement Samsung's proprietary horizon lock.
+
+## Video size, 60 fps and 8K
+
+1. Open **Video** and tap the size and speed button. Pick **8K**, **4K**, **1080p** or **720p** and **60**, **30** or **24 fps**, then **Apply**. **All sizes** lists resolutions on the active camera. Settings also offers a format preference.
+2. The app searches cameras on the same side of the phone and checks H.264 and H.265. For 60 fps it favors the requested size, then 1080p. A fixed 60 fps range is preferred over a variable range at the same size. Check the selected size and lens before recording. A change may reopen the camera and turn off the torch.
+3. Selecting **8K** from 60 fps starts at 30 fps. The app requires 7680 × 4320 and may choose another supported speed. Explicit 8K at 60 requires both. A missing match leaves the current preview in place. If a selected camera rejects a demanding session, the app can retry another lens or reset to standard video. Recording always needs a shutter press.
+4. Record a short clip in good light. **Up to** means the camera offers a variable range. Check **Settings → Camera info → Last video** for a measured average when frame count and duration are available.
+
+The app checks regular [Camera2 target ranges](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#CONTROL_AE_TARGET_FPS_RANGE), preview and recorder timings, encoder limits and bitrate. It sets the target during session creation and capture. Private vendor modes and constrained high-speed sessions are outside this build.
+
+## HDR
+
+- **Video** requests 10-bit HLG with HEVC Main 10 on compatible Android 13+ cameras. Turn Looks off first. The app checks the saved MP4 transfer metadata. **HLG** confirms that tag. **HDR unconfirmed** means the app could not verify the tag. This does not measure scene dynamic range or implement Samsung HDR10+.
+- **Photo** requests the camera's HDR scene mode if advertised. HDR and photo lighting are mutually exclusive. HDR resets on mode and manual lens changes.
+
+## Looks and LUTs
+
+Tap **Looks**, choose Amber, Dusk, Mono or **Import .cube**, set strength and tap **Apply**. Import activates the table and replaces the single Custom slot after validation. Use **Off** to disable it. The selection applies across Photo and Video. The panel previews one frame. Hold that sample to compare it with the original. The live finder stays ungraded.
+
+- **Photos** retain the full original JPEG and any paired RAW. A separate `_LUT.jpg` copy uses trilinear interpolation. Large images are downsampled for the copy to keep processing near or below 16 MP. The copy has limited metadata.
+- **Standard-range video** bakes the look into one MP4 using OpenGL ES 3 and an external camera texture. No original video is saved alongside it. High resolutions or speeds may overload the GPU or fail to configure. Try 1080p at 30 fps first.
+- Import one red-fastest RGB 3D cube, 2–65 points per axis, up to 16 MiB. Optional domain limits or a 3D input range are supported. Choose a LUT for standard video or JPEG color. No log conversion, 1D shapers or HDR grading. The app stores the last imported table privately.
+
+## Shoot
+
+| Control | How to use it |
+| --- | --- |
+| Photo | Tap the shutter for JPEG. Hold for paired DNG and JPEG where RAW is available. Tap during a countdown to cancel. |
+| Video | Tap Video, then REC. Tap STOP to save H.264 or H.265 MP4. Leaving the app ends recording. Very short clips can fail before the first keyframe. |
+| Zoom | Pinch or use the floating presets. Works during recording. Zoom below 1× depends on camera support. |
+| Tap preview | Temporarily prioritize the tapped area for continuous autofocus and/or autoexposure when the camera supports metering regions. |
+| Level | Align the line until it turns green. For overhead shots, center the bubble. The overlay stays out of the saved file. |
+| Camera | Select a separately exposed front or rear camera. A logical camera may switch lenses automatically or crop digitally. |
+| Resolution | Choose JPEG dimensions or a video size. RAW uses its own native size. Set size, camera and frame rate before recording. |
+| Light | Toggle continuous illumination or drag vertically from the lightning bolt in photo or video, including while recording. The light resets when the camera reopens. |
+| Status | See local time, free space, elapsed recording time and estimated recording time left. The estimate uses target bitrate, audio and overhead. Actual file sizes vary. |
+
+Video mode filters advertised camera sizes, target frame rates and AVC or HEVC encoder capabilities up to 7680 × 4320 and 60 fps. Some combinations can still fail or deliver fewer frames. Try 1080p at 30 fps if available. Recording requires over 144 MiB free at startup and attempts to stop at 128 MiB free. Keep extra space available.
+
+## Settings
+
+- **Photo** offers JPEG quality, size and a 0, 2, 5 or 10 second timer.
+- **Video** offers H.264 or H.265, resolution, target frame rate, microphone and stabilization where supported.
+- **Both** offer volume-button shutter, level, lens, exposure compensation, white balance presets, thirds grid, light timeout, Camera info and reset where applicable. Exposure and focus remain automatic.
+- Microphone preference, timer, quality, grid, stabilization and light timeout persist locally. The controls stay portrait. Saved media orientation uses the phone angle at capture start. Samsung-specific processing, night stacking and portrait effects are outside this build.
+
+## How the light works
+
+Tap **Flash** in Photo for **Off**, **Auto** where supported, **Flash** for each shot or **Torch** for continuous illumination. Auto lets the phone decide when to fire and how bright. Manual flash uses the same requested step for metering and capture where Android 15+ exposes adjustable single-flash strength. Tap Flash again to change it. A camera with fixed flash brightness has no level slider. Single flash and torch have separate hardware limits. Slide up or down from the lightning bolt to adjust the torch during preview or recording.
+
+Open **Settings → Camera info** to see the selected camera's reported maximum, zoom range and available controls. Variable brightness requires Android 15+ and support for Camera2 [torch strength](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#FLASH_STRENGTH_LEVEL). Other flash-equipped cameras retain on/off where possible.
+
+The app requests integer steps from 1 through the camera's reported maximum. It has no voltage, current or lumen controls. Turning the torch off resets its level to 1. The torch times out after 120 seconds by default. Select 30, 60, 120 or 300 seconds in Settings. Adjusting brightness does not extend the timer.
+
+On Android 10+ the app checks the [system thermal status](https://developer.android.com/reference/android/os/PowerManager#getCurrentThermalStatus()) when switching on and periodically during use. It requests light shutoff at moderate throttling or higher. This signal describes the whole device. Android 9 has the timer only. Camera firmware may limit or ignore a request. Stop use if the phone gets unusually hot.
+
+## Privacy and files
+
+The [manifest](app/src/main/AndroidManifest.xml) declares camera and optional microphone access. No internet permission, ads, accounts, analytics, cloud upload or third-party runtime SDKs. Android backup is disabled.
+
+| Save location | Behavior |
+| --- | --- |
+| App folder | Default. Files stay in the app's external Pictures and Movies folders. Back them up before clearing data or uninstalling. |
+| Gallery | Android 10+. Exports to Pictures/nekoCapture and Movies/nekoCapture. System gallery backup preferences apply. |
+| Choose a folder | Grant access through the Android picker. Select a local folder to stay offline. A cloud-backed provider can sync files independently. |
+
+The app stages captures locally. Exports can temporarily require space for two copies. The free-space display and time estimate refer to local storage. The app checks exported length before deleting its staging copy. If export fails, look for the original in the app folder. Wait for the save result before removing an external drive. Copy app files using an authorized ADB connection.
+
+```sh
+adb pull /sdcard/Android/data/com.fastcapnow.app/files/Pictures/ ./nekoCapture-photos/
+adb pull /sdcard/Android/data/com.fastcapnow.app/files/Movies/ ./nekoCapture-videos/
+```
+
+## Report a bug
+
+Choose **Settings → Report a bug**. The draft includes the app version. Optionally check the box to include the displayed phone model, Android version, mode, size, lens and HDR status, plus video frame rate and codec if applicable. Tap **Open GitHub** to pass the draft to an external app. No pictures or logs are attached. Sign in to GitHub if needed, add your steps and check the draft before submitting. Posted issues are public.
+
+If the camera cannot start, use the [web form](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md).
+
+## Build and check
+
+Use JDK 17, Android SDK 35 and Gradle 8.11.1. From the repository root run
+
+```sh
+mkdir -p build/checks
+javac -d build/checks app/src/main/java/com/fastcapnow/app/CaptureMath.java app/src/main/java/com/fastcapnow/app/PlaneCopy.java app/src/main/java/com/fastcapnow/app/Cube.java app/src/main/java/com/fastcapnow/app/BugReport.java checks/*.java
+java -cp build/checks com.fastcapnow.app.CaptureMathTest
+java -cp build/checks com.fastcapnow.app.CubeTest
+java -cp build/checks com.fastcapnow.app.BugReportTest
+gradle assembleDebug
+```
+
+The output is `app/build/outputs/apk/debug/app-debug.apk`. The [Android APK workflow](.github/workflows/android.yml) also builds a debug artifact. Local and CI signing keys may differ from the published download.
+
+## Device test checklist
+
+Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains unverified. Host checks cover routing, light limits, timers, bitrate, storage estimates, video mode ranking and [LUT parsing and interpolation](checks/CubeTest.java).
+
+1. Toggle Full/Fit and compare framing against a saved image. Check the Photo/Video swipe and ensure a pinch does not change modes. Check Camera info. Select a 30-second light timeout and try the lowest level on a stationary object.
+2. Record a short silent video. Zoom both ways and change brightness by one step. Check playback, orientation, timer and saved size.
+3. Check timeout during recording, then stop. Confirm the light is off after leaving the app. Test microphone denial and a separate opt-in clip.
+4. Compare two JPEG sizes, test RAW pairing and try another camera if exposed.
+5. Test Gallery and a chosen folder with JPEG, DNG and MP4. Reopen the app to check the saved destination. Test an unavailable folder and verify local recovery.
+6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
+7. Compare Auto, low manual flash and Torch on a stationary object. Check that switching to HDR disables photo lighting.
+8. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Reopen the app and verify Older and Newer across destinations.
+9. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.
+
+[Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.

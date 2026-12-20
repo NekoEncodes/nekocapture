@@ -1428,6 +1428,40 @@ public class CameraActivity extends Activity {
                 i -> prefs.edit().putInt(key,values[i]).apply());
     }
 
+    private void reportBug() {
+        if (lit) toggleLight(false);
+        String version;
+        try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+        catch (PackageManager.NameNotFoundException ignored) { version="unknown"; }
+        final String appVersion=version;
+        String mode=video ? "Video · "+movieSize+" · "+fps+" fps · "+codecName() :
+                "Photo · "+selectedSize;
+        String details=Build.MODEL+" · Android "+Build.VERSION.RELEASE+"\n"+
+                mode+" · "+cameraLabel(selectedId)+" · HDR "+((video?hdr:photoHdr)?"on":"off");
+        CheckBox include=new CheckBox(this);
+        include.setText("Include device and camera settings\n"+details);
+        include.setPadding(dp(8),dp(10),dp(12),dp(10));
+        include.setChecked(false);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Report a bug")
+            .setMessage("Open a draft on GitHub for nekoCapture "+appVersion+
+                    ". Add what happened and review it before posting. Submitted issues are public. No photos or logs are attached.")
+            .setView(include)
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Open GitHub",(dialog,which) -> {
+                String url=BugReport.link(appVersion,include.isChecked()?details:"");
+                try {
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));
+                } catch (android.content.ActivityNotFoundException | SecurityException missing) {
+                    new android.app.AlertDialog.Builder(this).setTitle("No browser available")
+                        .setMessage(BugReport.NEW_ISSUE)
+                        .setPositiveButton("Copy link",(d,i) -> getSystemService(android.content.ClipboardManager.class)
+                            .setPrimaryClip(android.content.ClipData.newPlainText("nekoCapture issues",url)))
+                        .setNegativeButton("Close",null).show();
+                }
+            }).show();
+    }
+
     private void showSettings() {
         int token = generation;
         Map<String,Runnable> actions = new LinkedHashMap<>();
@@ -1494,6 +1528,7 @@ public class CameraActivity extends Activity {
             actions.put("Light timeout   ·   "+prefs.getInt("timeout",120)+" s",
                     () -> integerChoice("Light timeout in seconds","timeout",120,30,60,120,300));
         actions.put("Camera info",this::showCameraInfo);
+        actions.put("Report a bug",this::reportBug);
         actions.put("Reset camera settings",() -> {
             prefs.edit().clear().apply();
             looks.reset();
