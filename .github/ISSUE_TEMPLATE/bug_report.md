@@ -18,6 +18,7 @@ title: "[Bug] "
 ## Setup
 
 - nekoCapture version
+- If you retested a fix, which version did you try and what changed?
 - Phone and Android version (optional)
 - Photo or video, lens and selected settings (optional)
 - For lighting issues, include the light mode, level and whether the image was dark.
