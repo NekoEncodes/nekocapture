@@ -1,6 +1,9 @@
 name: Capture Android screens
 on:
   workflow_dispatch:
+  push:
+    branches: ['release/nekocapture-*']
+    paths: ['downloads/*.apk']
 permissions:
   contents: read
 jobs:
@@ -99,6 +102,12 @@ jobs:
               shot('sizes')
               back()
               time.sleep(2)
+              adb('shell','input','swipe',360,1350,360,1350,950)
+              time.sleep(3)
+              shot('raw')
+              sp.run(['adb','shell','ls','/sdcard/Android/data/com.fastcapnow.app/files/Pictures/'],timeout=15)
+              back()
+              ensure()
               touch(110,1350)
               # Check the receiving activity without collecting any third-party gallery screens.
               print(adb('shell','dumpsys','activity','activities').decode().split('mResumedActivity')[-1][:160])

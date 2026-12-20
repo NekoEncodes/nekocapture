@@ -2,7 +2,7 @@
 
 An offline Android camera with adjustable light for close-ups and low-light video.
 
-**[Download the 0.10 APK](downloads/nekoCapture-0.10.apk?raw=true)** · [Guide](GUIDE.md) · [What’s new](CHANGELOG.md) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+**[Download the 0.11 APK](downloads/nekoCapture-0.11.apk?raw=true)** · [Guide](GUIDE.md) · [What’s new](CHANGELOG.md) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 Android 9+ · Test build · No ads, tracking or internet permission
 
