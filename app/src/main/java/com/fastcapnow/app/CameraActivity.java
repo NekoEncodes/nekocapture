@@ -131,18 +131,19 @@ public class CameraActivity extends Activity {
         root.addView(overlay,-1,-1);
         LinearLayout header = row();
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(4),0,dp(4),dp(16));
+        header.setPadding(dp(2),0,dp(2),dp(8));
 
         overlay.addView(header,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         LinearLayout infoLine = row();
-        TextView brand = label(13);
+        TextView brand = label(12);
         brand.setText("nekoCapture");
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         brand.setTextColor(FinderArt.MINT);
-        infoLine.addView(brand);
+        infoLine.addView(brand,new LinearLayout.LayoutParams(0,dp(36),1));
+        brand.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         lookButton = key("Looks","Color looks and LUTs",v -> openLooks());
-        infoLine.addView(lookButton,dp(73),dp(36));
-        clock = label(12);
+        infoLine.addView(lookButton,dp(68),dp(34));
+        clock = label(11);
         clock.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         infoLine.addView(clock,new LinearLayout.LayoutParams(0,dp(27),1));
         header.addView(infoLine,-1,dp(42));
@@ -162,12 +163,12 @@ public class CameraActivity extends Activity {
         steady = key("Off","Video stabilization",v -> chooseStabilization());
         steady.setVisibility(View.GONE);
         for (Button b : new Button[]{lens,framing,resolution,flashButton,steady,hdrButton}) {
-            b.setBackground(pill(0x60091219));
+            b.setBackground(pill(0x96101820));
             weighted(quick,b,40);
         }
         settings = key("","Settings",v -> showSettings());
         settings.setBackground(new FinderArt(FinderArt.Symbol.OPTIONS,false));
-        quick.addView(settings,dp(46),dp(44));
+
         header.addView(quick,-1,dp(48));
         telemetry = label(12);
         telemetry.setTextColor(FinderArt.MINT);
@@ -208,8 +209,11 @@ public class CameraActivity extends Activity {
         attachTorch();
         zoomRow.addView(light,dp(48),dp(48));
         LinearLayout.LayoutParams zoomWidth=new LinearLayout.LayoutParams(0,dp(46),1);
-        zoomWidth.leftMargin=dp(6);
+        zoomWidth.leftMargin=dp(8);
+        zoomWidth.rightMargin=dp(8);
         zoomRow.addView(zoomStrip,zoomWidth);
+
+        zoomRow.addView(settings,dp(48),dp(48));
         flip = key("","Switch front or rear camera",v -> flipCamera());
         flip.setBackground(new FinderArt(FinderArt.Symbol.FLIP,false));
         flip.setOnLongClickListener(v -> { chooseLens(); return true; });
@@ -349,7 +353,7 @@ public class CameraActivity extends Activity {
                 if (!near) values.add(n);
             }
         }
-        zoomStrip.setVisibility(values.size()>1 ? View.VISIBLE : View.GONE);
+        zoomStrip.setVisibility(values.size()>1 ? View.VISIBLE : View.INVISIBLE);
         for (float value : values) {
             if (stops.size()>=7 || (value>10 && stops.size()>=5)) continue;
             boolean physical = !front && lenses.nativeStops.containsKey(value) && clip==null && !maxPixels;
@@ -377,7 +381,8 @@ public class CameraActivity extends Activity {
             String number = String.format(Locale.US,"%.2f",value).replaceAll("0+$","").replaceAll("[.]$","");
             boolean direct = !front && lenses.nativeStops.containsKey(e.getKey()) && clip==null &&
                     !maxPixels && !unavailable.contains(lenses.nativeStops.get(e.getKey()));
-            item.setText(number+(selected?"×":direct?"•":""));
+            item.setText(number+(selected?"×":""));
+            item.setContentDescription(number+"×"+(direct?" lens":" zoom"));
             if (!Boolean.valueOf(selected).equals(item.getTag())) {
                 item.setTag(selected);
                 item.setBackground(pill(selected ? FinderArt.MINT : Color.TRANSPARENT));
@@ -1130,7 +1135,8 @@ public class CameraActivity extends Activity {
                 getSystemService(PowerManager.class).getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE;
     }
 
-    private static final int AUTO_FLASH=1, PULSE=2;
+    private static final int AUTO_FLASH=1, PULSE=2, HELD=3, TORCH=4;
+    private int heldLevel=1;
 
     private boolean offers(CameraCharacteristics.Key<int[]> key,int wanted) {
         int[] values=info.get(key);
@@ -1148,7 +1154,8 @@ public class CameraActivity extends Activity {
         hdrButton.setText(high?"HDR ✓":"HDR");
         hdrButton.setContentDescription(high?"HDR on":"HDR off");
         flashButton.setText(lit?"Torch":flashMode==AUTO_FLASH?"Auto ⚡":
-                flashMode==PULSE?(singleMax>1?"Flash "+singleLevel:"Flash on"):"Flash");
+                flashMode==HELD?(maximum>1?"Flash "+heldLevel:"Flash on"):
+                flashMode==PULSE?(singleMax>1?"Pulse "+singleLevel:"Pulse"):"Flash");
         flashButton.setTextColor(lit || flashMode!=0 ? FinderArt.MINT : Color.WHITE);
         lookButton.setText(looks.enabled()?looks.names[looks.selected]:"Looks");
         lookButton.setTextColor(looks.enabled()?FinderArt.MINT:Color.WHITE);
@@ -1178,40 +1185,76 @@ public class CameraActivity extends Activity {
 
     private void chooseFlash() {
         int token=generation;
-        List<String> items=new ArrayList<>();
-        items.add("Off");
+        android.app.Dialog dialog=new android.app.Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel=row(), modes=row(), actions=row();
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(pill(0xf3151c21));
+        panel.setPadding(dp(14),dp(16),dp(14),dp(12));
+        TextView title=label(16), detail=label(13);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(FinderArt.MINT);
+        SeekBar slider=new SeekBar(this);
+        slider.setContentDescription("Light level");
+        panel.addView(title,-1,dp(32));
+        panel.addView(modes,-1,dp(52));
+        panel.addView(detail,-1,dp(44));
+        panel.addView(slider,-1,dp(48));
+        panel.addView(actions,-1,dp(48));
         boolean auto=offers(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES,CameraMetadata.CONTROL_AE_MODE_ON_AUTO_FLASH);
-        if (auto) items.add("Auto  ·  Fire in low light");
-        items.add(singleMax>1?"Flash  ·  Choose brightness":"Flash  ·  Fire for each photo");
-        items.add("Torch  ·  Stay on");
-        int pulseIndex=items.size()-2;
-        int current=lit?pulseIndex+1:flashMode==PULSE?pulseIndex:flashMode;
-        items.set(current,"✓  "+items.get(current));
-        choose("Photo light",items.toArray(new String[0]),-1,i -> {
+        class Selection implements SeekBar.OnSeekBarChangeListener {
+            int mode=lit?TORCH:flashMode;
+            int[] levels={1,1,singleLevel,heldLevel,lit?strength:heldLevel};
+            String[] names={"Off","Auto","Pulse","Flash","Torch"};
+            int limit() { return mode==PULSE?singleMax:mode>=HELD?maximum:1; }
+            void caption() {
+                title.setText(limit()>1?names[mode]+"   "+levels[mode]+" / "+limit():"Photo light");
+            }
+            void draw() {
+                modes.removeAllViews();
+                for (int n:new int[]{0,AUTO_FLASH,HELD,PULSE,TORCH}) {
+                    if (n==AUTO_FLASH && !auto) continue;
+                    chip(modes,names[n],mode==n,() -> { mode=n; draw(); });
+                }
+                detail.setText(new String[]{"Use available light","Camera decides when to fire",
+                        "Short camera flash with metering","Light stays on through the exposure",
+                        "Continuous light · drag the bolt to adjust"}[mode]);
+                slider.setMax(limit()-1);
+                slider.setProgress(levels[mode]-1);
+                slider.setVisibility(limit()>1?View.VISIBLE:View.GONE);
+                caption();
+            }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) {}
+            public void onProgressChanged(SeekBar bar,int value,boolean user) {
+                if (user) { levels[mode]=value+1; caption(); }
+            }
+        }
+        Selection choice=new Selection();
+        slider.setOnSeekBarChangeListener(choice);
+        choice.draw();
+        chip(actions,"Cancel",false,dialog::dismiss);
+        chip(actions,"Apply",true,() -> {
+            dialog.dismiss();
             if (generation!=token || !settings.isEnabled()) return;
-            if (i==pulseIndex && singleMax>1) {
-                SeekBar level=new SeekBar(this);
-                level.setMax(singleMax-1);
-                level.setProgress(singleLevel-1);
-                level.setContentDescription("Flash level");
-                android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
-                        .setTitle("Flash "+singleLevel+" of "+singleMax).setView(level)
-                        .setNegativeButton("Cancel",null)
-                        .setPositiveButton("Apply",(d,n) -> {
-                            if (generation!=token || !settings.isEnabled()) return;
-                            singleLevel=level.getProgress()+1;
-                            setPhotoLight(PULSE);
-                        }).show();
-                level.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                    public void onStartTrackingTouch(SeekBar bar) {}
-                    public void onStopTrackingTouch(SeekBar bar) {}
-                    public void onProgressChanged(SeekBar bar,int value,boolean user) {
-                        dialog.setTitle("Flash "+(value+1)+" of "+singleMax);
-                    }
-                });
-            } else if (i>pulseIndex) toggleLight(true);
-            else setPhotoLight(i==pulseIndex?PULSE:i);
+            int mode=choice.mode;
+            if (mode==TORCH) { strength=choice.levels[mode]; toggleLight(true); }
+            else {
+                if (mode==PULSE) singleLevel=choice.levels[mode];
+                if (mode==HELD) heldLevel=choice.levels[mode];
+                setPhotoLight(mode);
+            }
         });
+        dialog.setContentView(panel);
+        Window w=dialog.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        w.setGravity(Gravity.TOP);
+        w.setDimAmount(.18f);
+        WindowManager.LayoutParams lp=w.getAttributes();
+        lp.y=dp(90);
+        w.setAttributes(lp);
+        dialog.show();
+        w.setLayout(Math.min(dp(440),frame.getWidth()-dp(24)),-2);
     }
 
     private void setPhotoLight(int mode) {
@@ -1238,10 +1281,12 @@ public class CameraActivity extends Activity {
     }
 
     private void checkLight() {
+        if (shot!=null && shot.held && shot.result==null && hot()) { cancelFlash(shot); return; }
         if (!lit) return;
         boolean warm = hot();
         if (!warm && !CaptureMath.lightExpired(lightStarted,SystemClock.elapsedRealtime(),
                 prefs.getInt("timeout",120))) return;
+        if (shot!=null && shot.held && shot.result==null) { cancelFlash(shot); return; }
         message(warm ? "Light off · thermal limit" : "Light off · timer reached");
         toggleLight(false);
     }
@@ -1550,7 +1595,7 @@ public class CameraActivity extends Activity {
     private void resetLens() {
         hdr=photoHdr=false;
         flashMode=0;
-        singleLevel=1;
+        singleLevel=heldLevel=1;
         selectedSize = movieSize = null;
         photoModes = null;
         maxPixels = false;
@@ -1653,7 +1698,7 @@ public class CameraActivity extends Activity {
     @Override protected void onPause() {
         active = false;
         orientationListener.disable();
-        gallery.pause();
+
         main.removeCallbacks(tick);
         closeCamera();
         super.onPause();
@@ -1748,6 +1793,7 @@ public class CameraActivity extends Activity {
                         && reportedMax > 1 && info.getAvailableCaptureRequestKeys()
                         .contains(CaptureRequest.FLASH_STRENGTH_LEVEL)) maximum = max;
             }
+            heldLevel=Math.max(1,Math.min(maximum,heldLevel));
             gauge.setVisibility(View.GONE);
             light.setVisibility(Boolean.TRUE.equals(info.get(CameraCharacteristics.FLASH_INFO_AVAILABLE))
                     ? View.VISIBLE : View.GONE);
@@ -1974,11 +2020,17 @@ public class CameraActivity extends Activity {
                 TotalCaptureResult result) {
             if (source!=session) return;
             failedFrames = 0;
-            if (shot!=null && !shot.submitted && shot.trigger>=0 && result.getFrameNumber()>shot.trigger) {
+            Shot pending=shot;
+            if (pending!=null && !pending.submitted && (pending.held ? request.getTag()==pending :
+                    pending.trigger>=0 && result.getFrameNumber()>pending.trigger)) {
                 Integer ae=result.get(CaptureResult.CONTROL_AE_STATE);
-                if (ae!=null && (ae==CameraMetadata.CONTROL_AE_STATE_CONVERGED ||
-                        ae==CameraMetadata.CONTROL_AE_STATE_FLASH_REQUIRED || ae==CameraMetadata.CONTROL_AE_STATE_LOCKED))
-                    captureStill(shot);
+                Integer flash=result.get(CaptureResult.FLASH_STATE);
+                boolean busy=ae!=null && ae==CameraMetadata.CONTROL_AE_STATE_PRECAPTURE;
+                boolean ready=ae!=null && (ae==CameraMetadata.CONTROL_AE_STATE_CONVERGED ||
+                        ae==CameraMetadata.CONTROL_AE_STATE_FLASH_REQUIRED || ae==CameraMetadata.CONTROL_AE_STATE_LOCKED);
+                boolean charging=flash!=null && flash==CameraMetadata.FLASH_STATE_CHARGING;
+                if (pending.waiting.ready(SystemClock.elapsedRealtime(),busy,ready || ae==null,charging))
+                    captureStill(pending);
             }
             long now = SystemClock.elapsedRealtime();
             if (now-lastReading<350) return;
@@ -2000,6 +2052,7 @@ public class CameraActivity extends Activity {
             if (source != session || failure.getReason()==CaptureFailure.REASON_FLUSHED) return;
             if (++failedFrames < 3) return;
             failedFrames = 0;
+            if (shot!=null && shot.held) { cancelFlash(shot); return; }
             if (lit) {
                 message("Camera rejected frames · light off");
                 toggleLight(false);
@@ -2046,7 +2099,7 @@ public class CameraActivity extends Activity {
     }
 
     private void take(boolean pair) {
-        if (session == null || shot != null || saving.contains(jpeg)) return;
+        if (session == null || shot != null || saving.contains(jpeg) || !shutter.isEnabled()) return;
         if (pair && raw == null) { status.setText("RAW unavailable · tap for JPEG"); return; }
         enable(false);
         status.setText("Capturing…");
@@ -2054,27 +2107,41 @@ public class CameraActivity extends Activity {
                 shutter.animate().scaleX(1f).scaleY(1f).setDuration(100).start()).start();
         Shot current = new Shot(pair);
         shot = current;
-        if (flashMode==0) { captureStill(current); return; }
+        if (flashMode==0 && !lit) { captureStill(current); return; }
         if (hot()) { cancelFlash(current); return; }
         try {
             CaptureRequest.Builder b=request(CameraDevice.TEMPLATE_PREVIEW);
             b.addTarget(view.getHolder().getSurface());
+            if (current.held) {
+                status.setText("Setting exposure…");
+                b.setTag(current);
+                applyHeld(b,current);
+                session.setRepeatingRequest(b.build(),monitor,main);
+                main.postDelayed(() -> {
+                    if (shot==current && !current.submitted) cancelFlash(current);
+                },2400);
+                main.postDelayed(() -> {
+                    if (shot==current && current.result==null) cancelFlash(current);
+                },4800);
+                return;
+            }
             applyPulse(b);
             b.set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER,CameraMetadata.CONTROL_AE_PRECAPTURE_TRIGGER_START);
             session.capture(b.build(),new CameraCaptureSession.CaptureCallback() {
                 @Override public void onCaptureCompleted(CameraCaptureSession s,CaptureRequest r,TotalCaptureResult result) {
-                    if (shot==current) current.trigger=result.getFrameNumber();
+                    if (shot==current) {
+                        current.trigger=result.getFrameNumber();
+                        current.waiting.precapture=Integer.valueOf(CameraMetadata.CONTROL_AE_STATE_PRECAPTURE)
+                                .equals(result.get(CaptureResult.CONTROL_AE_STATE));
+                    }
                 }
                 @Override public void onCaptureFailed(CameraCaptureSession s,CaptureRequest r,CaptureFailure f) {
                     if (shot==current && !current.submitted) cancelFlash(current);
                 }
             },main);
             main.postDelayed(() -> {
-                if (shot==current && !current.submitted) {
-                    if (current.trigger>=0) captureStill(current);
-                    else cancelFlash(current);
-                }
-            },1600);
+                if (shot==current && !current.submitted) cancelFlash(current);
+            },2600);
         } catch (Exception e) { cancelFlash(current); }
     }
 
@@ -2088,7 +2155,13 @@ public class CameraActivity extends Activity {
         restart();
     }
 
-    // Manual pulse strength must match between metering and exposure. Never pulse on repeating requests.
+    private void applyHeld(CaptureRequest.Builder b,Shot current) {
+        b.set(CaptureRequest.CONTROL_AE_MODE,CameraMetadata.CONTROL_AE_MODE_ON);
+        b.set(CaptureRequest.FLASH_MODE,CameraMetadata.FLASH_MODE_TORCH);
+        if (Build.VERSION.SDK_INT>=35 && current.power>0)
+            b.set(CaptureRequest.FLASH_STRENGTH_LEVEL,current.power);
+    }
+
     private void applyPulse(CaptureRequest.Builder b) {
         if (flashMode!=PULSE) return;
         b.set(CaptureRequest.FLASH_MODE,CameraMetadata.FLASH_MODE_SINGLE);
@@ -2102,7 +2175,8 @@ public class CameraActivity extends Activity {
         current.submitted=true;
         try {
             CaptureRequest.Builder b = request(CameraDevice.TEMPLATE_STILL_CAPTURE);
-            applyPulse(b);
+            if (current.held) applyHeld(b,current);
+            else applyPulse(b);
             if (!softwareJpeg) {
                 b.set(CaptureRequest.JPEG_ORIENTATION,current.orientation);
                 b.set(CaptureRequest.JPEG_QUALITY,(byte)current.quality);
@@ -2114,7 +2188,8 @@ public class CameraActivity extends Activity {
                     if (shot != current) return;
                     current.source = lensReading(result);
                     current.result = result;
-                    current.finishIfReady();
+                    if (current.held) repeat();
+                    if (shot==current) current.finishIfReady();
                 }
                 @Override public void onCaptureFailed(CameraCaptureSession s,CaptureRequest r,CaptureFailure failure) {
                     if (shot == current) captureError(current);
@@ -2127,6 +2202,9 @@ public class CameraActivity extends Activity {
     private final class Shot {
         boolean submitted;
         long trigger=-1;
+        final boolean held=flashMode==HELD || lit;
+        final int power=CaptureMath.torchLevel(lit?strength:heldLevel,maximum);
+        final CaptureMath.Metering waiting=new CaptureMath.Metering(held);
         final Cube look=activeLook();
         final int mix=looks.strength;
         final int orientation = fileRotation();
