@@ -1,7 +1,6 @@
 name: Capture Android screens
 on:
-  push:
-    branches: [docs/camera-screens]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -40,21 +39,33 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          adb install -g downloads/nekoCapture-0.7.apk
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          apk=$(find downloads -maxdepth 1 -name 'nekoCapture-[0-9]*.apk' | sort -V | tail -1)
+          adb install -g "$apk"
           adb shell am start -W -n com.fastcapnow.app/.CameraActivity
           sleep 6
           python3 - <<'PY'
           import subprocess as sp, time, re, xml.etree.ElementTree as ET
           def adb(*args):
-              return sp.check_output(['adb',*map(str,args)],timeout=22)
+              return sp.check_output(['adb',*map(str,args)],timeout=50)
           def shot(name):
               time.sleep(2)
               open('screens/'+name+'.png','wb').write(adb('exec-out','screencap','-p'))
           def tap(pattern):
-              for _ in range(3):
+              for _ in range(5):
                   adb('shell','uiautomator','dump','/sdcard/window.xml')
                   tree=ET.fromstring(adb('exec-out','cat','/sdcard/window.xml'))
                   names=[]
+                  overlay=False
+                  for e in tree.iter('node'):
+                      if e.get('text','').strip().lower() in ['got it','wait','ok, got it','got it!']:
+                          x,y,r,b=map(int,re.findall(r'\d+',e.get('bounds')))
+                          adb('shell','input','tap',(x+r)//2,(y+b)//2)
+                          overlay=True
+                          time.sleep(2)
+                          break
+                  if overlay: continue
                   for e in tree.iter('node'):
                       label=e.get('text','')+' '+e.get('content-desc','')
                       names.append(label)
@@ -69,26 +80,30 @@ jobs:
           def back():
               adb('shell','input','keyevent',4)
               time.sleep(1)
-          shot('setup')
-          if tap('keep current|apply'):
+          def touch(x,y):
+              adb('shell','input','tap',x,y)
+              time.sleep(2)
+          def ensure():
+              adb('shell','am','start','-W','-n','com.fastcapnow.app/.CameraActivity')
               time.sleep(3)
-              tap('Take photo')
+          if tap('keep current|apply'):
               time.sleep(4)
+              touch(360,1350)
+              time.sleep(5)
               shot('photo')
-              if tap('Color looks|^Looks'):
-                  shot('looks')
-                  back()
-              if tap('Photo resolution'):
-                  shot('sizes')
-                  back()
-              if tap('Video mode|^VIDEO$'):
-                  time.sleep(3)
-                  shot('video')
-                  if tap('frames per second|Capture size'):
-                      shot('quality')
-                      back()
-              if tap('^Settings'):
-                  shot('settings')
+              touch(360,96)
+              shot('looks')
+              back()
+              time.sleep(2)
+              touch(360,178)
+              shot('sizes')
+              back()
+              time.sleep(2)
+              touch(110,1350)
+              # Check the receiving activity without collecting any third-party gallery screens.
+              print(adb('shell','dumpsys','activity','activities').decode().split('mResumedActivity')[-1][:160])
+          else:
+              shot('startup')
           PY
       - if: always()
         run: adb logcat -d -s AndroidRuntime:E | tail -50 || true

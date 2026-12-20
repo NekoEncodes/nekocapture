@@ -20,3 +20,5 @@ title: "[Bug] "
 - nekoCapture version
 - Phone and Android version (optional)
 - Photo or video, lens and selected settings (optional)
+- For lighting issues, include the light mode, level and whether the image was dark.
+- For gallery issues, include your save location type and which app opened. Leave out full paths.
