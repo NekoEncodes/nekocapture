@@ -2,49 +2,63 @@
 
 An offline Android camera for close-ups and low-light photos and videos. Frame the shot, pinch to zoom and adjust the rear light as you go.
 
-**[Download nekoCapture 0.3](downloads/nekoCapture-0.3.apk?raw=true)** · [Changelog](CHANGELOG.md) · [Source](app/src/main/java/com/fastcapnow/app) · [Checks](checks/CaptureMathTest.java)
+**[Download nekoCapture 0.4](downloads/nekoCapture-0.4.apk?raw=true)** · [Changelog](CHANGELOG.md) · [Source](app/src/main/java/com/fastcapnow/app) · [Checks](checks/CaptureMathTest.java)
 
-Android 9+ · Rear cameras · Portrait · Debug build for device testing
+Android 9+ · Front and rear cameras · Portrait controls · Debug build for device testing
 
 ## Install or update
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.3 download uses the same package and signing certificate as the earlier 0.1 and 0.2 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.3.apk`.
+The 0.4 download uses the same package and signing certificate as the earlier 0.1, 0.2 and 0.3 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.4.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.3.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.4.apk` and compare the SHA-256 digest.
 
 ```text
-82a54dc917560a439a0168d4794e2a0c9c571da6a6a1e52a092b3763ad345d14
+4cb7888d7c37014e7980220ea9e9e0e79a6afc28ab57dae47aff1973349809fe
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.3.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.4.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
+
+## First launch
+
+Choose where to save new captures, which mode to open in, video codec, preferred rate, microphone, level and grid. Tap Apply. Use **Settings → Setup & storage** to revisit these choices. Your existing files stay where they are. The app remembers the last lens and selected sizes when possible.
+
+## Find 60 fps
+
+1. Switch to Video. Tap the **fps** button and select **Find all 60 fps modes**.
+2. Choose a camera, size and codec. A range of [60, 60] targets fixed 60 fps. A range such as [30, 60] allows the phone to slow down. Try 1920 × 1080 first.
+3. Record in good light for at least five seconds. After saving, check **Settings → Camera info** for the last clip's average computed from its frame count and duration, when available.
+
+This scan checks the regular Camera2 frame rate ranges, both preview and recorder timings and compatible H.264 and H.265 encoders. The app sets the target during session creation and in the capture request. If there is no match, the dialog shows the camera's reported ranges. The stock camera may offer modes that third-party apps cannot access. See [Android frame rate documentation](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#CONTROL_AE_TARGET_FPS_RANGE).
 
 ## Shoot
 
 | Control | How to use it |
 | --- | --- |
 | Photo | Tap the shutter for JPEG. Hold for paired DNG and JPEG where RAW is available. Tap during a countdown to cancel. |
-| Video | Tap Video, then REC. Tap STOP to save H.264 MP4. Leaving the app ends recording. Very short clips can fail before the first keyframe. |
+| Video | Tap Video, then REC. Tap STOP to save H.264 or H.265 MP4. Leaving the app ends recording. Very short clips can fail before the first keyframe. |
 | Zoom | Pinch, tap − or +, tap the ratio to select a preset or tap 1× to reset. Works during recording. Zoom below 1× depends on camera support. |
-| Lens | Select a separately exposed rear camera. A logical camera may switch lenses automatically or crop digitally. |
+| Tap preview | Temporarily prioritize the tapped area for continuous autofocus and/or autoexposure when the camera supports metering regions. |
+| Level | Align the line until it turns green. For overhead shots, center the bubble. The overlay stays out of the saved file. |
+| Camera | Select a separately exposed front or rear camera. A logical camera may switch lenses automatically or crop digitally. |
 | Resolution | Choose JPEG dimensions or a video size. RAW uses its own native size. Set size, camera and frame rate before recording. |
 | Light | Toggle continuous illumination or drag the brightness slider in photo or video, including while recording. The light resets when the camera reopens. |
 | Status | See local time, free space, elapsed recording time and estimated recording time left. The estimate uses target bitrate, audio and overhead. Actual file sizes vary. |
 
-Video mode filters advertised camera sizes, target frame rates and AVC encoder capabilities up to 3840 × 2160 and 60 fps. Some combinations can still fail or deliver fewer frames. Try 1080p at 30 fps if available. Recording requires over 144 MiB free at startup and attempts to stop at 128 MiB free. Keep extra space available.
+Video mode filters advertised camera sizes, target frame rates and AVC or HEVC encoder capabilities up to 3840 × 2160 and 60 fps. Some combinations can still fail or deliver fewer frames. Try 1080p at 30 fps if available. Recording requires over 144 MiB free at startup and attempts to stop at 128 MiB free. Keep extra space available.
 
 ## Settings
 
 - **Photo** offers JPEG quality, size and a 0, 2, 5 or 10 second timer.
-- **Video** offers resolution, target frame rate, microphone and stabilization where supported.
-- **Both** offer lens, exposure compensation, white balance presets, thirds grid, light timeout, Camera info and reset where applicable. Exposure and focus remain automatic.
-- Microphone preference, timer, quality, grid, stabilization and light timeout persist locally. Lens-dependent settings reset when switching cameras.
+- **Video** offers H.264 or H.265, resolution, target frame rate, microphone and stabilization where supported.
+- **Both** offer volume-button shutter, level, lens, exposure compensation, white balance presets, thirds grid, light timeout, Camera info and reset where applicable. Exposure and focus remain automatic.
+- Microphone preference, timer, quality, grid, stabilization and light timeout persist locally. The controls stay portrait. Saved media orientation uses the phone angle at capture start. Samsung-specific processing, night stacking and portrait effects are outside this build.
 
 ## How the light works
 
@@ -58,7 +72,13 @@ On Android 10+ the app checks the [system thermal status](https://developer.andr
 
 The [manifest](app/src/main/AndroidManifest.xml) declares camera and optional microphone access. No internet permission, ads, accounts, analytics, cloud upload or third-party runtime SDKs. Android backup is disabled.
 
-Images and videos stay in the app's external files directory. Gallery apps and file managers may not show them. **Uninstalling or clearing app data can remove your files.** Copy them first using an authorized ADB connection.
+| Save location | Behavior |
+| --- | --- |
+| App folder | Default. Files stay in the app's external Pictures and Movies folders. Back them up before clearing data or uninstalling. |
+| Gallery | Android 10+. Exports to Pictures/nekoCapture and Movies/nekoCapture. System gallery backup preferences apply. |
+| Choose a folder | Grant access through the Android picker. Select a local folder to stay offline. A cloud-backed provider can sync files independently. |
+
+The app stages captures locally. Exports can temporarily require space for two copies. The free-space display and time estimate refer to local storage. The app checks exported length before deleting its staging copy. If export fails, look for the original in the app folder. Wait for the save result before removing an external drive. Copy app files using an authorized ADB connection.
 
 ```sh
 adb pull /sdcard/Android/data/com.fastcapnow.app/files/Pictures/ ./nekoCapture-photos/
@@ -85,6 +105,8 @@ Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains 
 1. Check Camera info. Select a 30-second light timeout and try the lowest level on a stationary object.
 2. Record a short silent video. Zoom both ways and change brightness by one step. Check playback, orientation, timer and saved size.
 3. Check timeout during recording, then stop. Confirm the light is off after leaving the app. Test microphone denial and a separate opt-in clip.
-4. Compare two JPEG sizes, test RAW pairing and try another camera if exposed. If a configuration fails, tap the status message to retry.
+4. Compare two JPEG sizes, test RAW pairing and try another camera if exposed.
+5. Test Gallery and a chosen folder with JPEG, DNG and MP4. Reopen the app to check the saved destination. Test an unavailable folder and verify local recovery.
+6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
 
 [Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.

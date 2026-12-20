@@ -18,7 +18,7 @@ final class VideoClip {
         file = new File(directory, "NEKO_" + System.currentTimeMillis() + ".mp4");
     }
 
-    void prepare(Size size, int fps, int orientation, boolean audio, Runnable onFailure)
+    void prepare(Size size, int fps, int orientation, boolean audio, boolean hevc, Runnable onFailure)
             throws IOException {
         if (audio) recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
@@ -26,7 +26,7 @@ final class VideoClip {
         recorder.setVideoSize(size.getWidth(), size.getHeight());
         recorder.setVideoFrameRate(fps);
         recorder.setVideoEncodingBitRate(CaptureMath.bitrate(size.getWidth(), size.getHeight(), fps));
-        recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+        recorder.setVideoEncoder(hevc ? MediaRecorder.VideoEncoder.HEVC : MediaRecorder.VideoEncoder.H264);
         if (audio) {
             recorder.setAudioChannels(1);
             recorder.setAudioSamplingRate(48000);
@@ -38,6 +38,22 @@ final class VideoClip {
         recorder.setOnErrorListener((r, what, extra) -> onFailure.run());
         recorder.prepare();
         input = recorder.getSurface();
+    }
+
+    File file() { return file; }
+
+    int averageFps() {
+        android.media.MediaMetadataRetriever metadata = new android.media.MediaMetadataRetriever();
+        try {
+            metadata.setDataSource(file.getPath());
+            String count = metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT);
+            String time = metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+            return CaptureMath.measuredFps(Long.parseLong(count),Long.parseLong(time));
+        } catch (RuntimeException unavailable) {
+            return 0;
+        } finally {
+            try { metadata.release(); } catch (Exception ignored) {}
+        }
     }
 
     Surface surface() { return input; }

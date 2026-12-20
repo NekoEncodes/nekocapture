@@ -8,6 +8,24 @@ public final class CaptureMathTest {
     }
 
     public static void main(String[] args) {
+        check(CaptureMath.sensorPoint(.25f,.5f,90,false)[1]==.75f);
+        check(CaptureMath.sensorPoint(.25f,.5f,270,true)[1]==.75f);
+        for (int angle=0;angle<360;angle+=90) {
+            for (float axis : CaptureMath.sensorPoint(.5f,.5f,angle,true)) check(axis==.5f);
+        }
+        check(CaptureMath.supportsFps(16666667,60));
+        check(!CaptureMath.supportsFps(33333333,60));
+        check(CaptureMath.supportsFps(33333333,30));
+        check(CaptureMath.supportsFps(0,60));
+        check(!CaptureMath.supportsFps(16666667,0));
+        check(CaptureMath.orientation(90,270,false)==0);
+        check(CaptureMath.orientation(270,90,true)==180);
+        check(CaptureMath.tilt(0,9.8f)==0);
+        check(CaptureMath.tilt(-9.8f,0)==0);
+        check(CaptureMath.tilt(1,9.8f)>5);
+        check(CaptureMath.measuredFps(599,10000)==60);
+        check(CaptureMath.measuredFps(301,10000)==30);
+        check(CaptureMath.measuredFps(0,0)==0);
         check(CaptureMath.torchLevel(99,0)==0);
         check(CaptureMath.torchLevel(1,1)==0);
         check(CaptureMath.torchLevel(Integer.MAX_VALUE,5)==5);

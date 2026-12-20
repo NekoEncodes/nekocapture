@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4
+
+- Added first-run setup, app storage, Gallery export and Android folder selection with local recovery on export failure.
+- Added H.265/HEVC, a frame rate shortcut, 60 fps search across cameras and codecs, session frame rate parameters and saved clip average fps reporting.
+- Added front-camera selection, orientation-aware saves, tap metering, volume shutter and a horizon level with overhead bubble.
+- Added checks for timing, metering coordinates, orientation and level calculations.
+
 ## 0.3
 
 - Added H.264 MP4 recording, optional microphone audio, adjustable light during capture, video sizes and frame rate selection.
