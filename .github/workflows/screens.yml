@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['release/nekocapture-*']
-    paths: ['downloads/*.apk']
+    paths: ['downloads/*.apk', '.github/workflows/screens.yml']
 permissions:
   contents: read
 jobs:
@@ -102,9 +102,15 @@ jobs:
               shot('sizes')
               back()
               time.sleep(2)
-              adb('shell','input','swipe',360,1350,360,1350,950)
-              time.sleep(3)
-              shot('raw')
+              adb('shell','settings','put','secure','long_press_timeout',400)
+              def hold():
+                  adb('shell','input','touchscreen','swipe',360,1350,360,1350,1600)
+                  open('screens/raw.png','wb').write(adb('exec-out','screencap','-p'))
+                  time.sleep(4)
+              hold()
+              adb('shell','uiautomator','dump','/sdcard/window.xml')
+              if b'RAW + JPEG unavailable' not in adb('exec-out','cat','/sdcard/window.xml'):
+                  hold()
               sp.run(['adb','shell','ls','/sdcard/Android/data/com.fastcapnow.app/files/Pictures/'],timeout=15)
               back()
               ensure()
