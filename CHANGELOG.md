@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11
+
+- Try RAW + JPEG on 1× and other physical lenses that Android exposes through a logical camera. Use the selected sensor’s metadata for DNG.
+- Retry advertised RAW sizes before falling back to JPEG. Explain unavailable combinations and offer a standard size or Auto 1× where possible.
+- Keep the completed JPEG when DNG metadata is missing or the DNG write fails. Show which files were saved.
+- Verified two consecutive 1× DNG and JPEG pairs on one Android 15 emulator camera and JPEG recovery on another. Added screenshots of both outcomes to the guide. Samsung hardware remains untested.
+
 ## 0.10
 
 - Fixed the video picker silently substituting 1080p 60 for 4K 60. A different resolution or rate requires a new choice.

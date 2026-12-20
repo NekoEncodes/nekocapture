@@ -1,27 +1,27 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.10](downloads/nekoCapture-0.10.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.11](downloads/nekoCapture-0.11.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 ## Install or update
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.10 download uses the same package and signing certificate as the earlier 0.1 through 0.9 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.10.apk`.
+The 0.11 download uses the same package and signing certificate as the earlier 0.1 through 0.10 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.11.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.10.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.11.apk` and compare the SHA-256 digest.
 
 ```text
-aefd2c0f8e7543fa8f5d5f11ce1cf224ac15e5f912653fade04327747e7d6f2f
+88914dff712b0f050105241d8f3212a7779765f8b83f4b961620892f76724073
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.10.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.11.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
-Screenshots show the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
+Screenshots show nekoCapture 0.11 on the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
@@ -63,7 +63,22 @@ Changing cameras reopens the preview and resets the torch. Select your camera be
 
 Tap the MP badge for up to four quick resolution choices and aspect ratios. **All sizes** lists exact dimensions. **All lenses** lists the largest reported JPEG on each camera and lets you select it.
 
-The app checks standard and high-resolution JPEG sizes, plus the maximum sensor pixel mode where exposed on Android 12+ for independently opened devices. It requests maximum pixel mode only for the still output. Labels such as 12M, 50M or 200M describe approximate megapixels. The app does not enlarge photos to invent a missing sensor mode. RAW pairing is disabled for maximum-only outputs and physical streams routed through another camera.
+The app checks standard and high-resolution JPEG sizes, plus the maximum sensor pixel mode where exposed on Android 12+ for independently opened devices. It requests maximum pixel mode only for the still output. Labels such as 12M, 50M or 200M describe approximate megapixels. The app does not enlarge photos to invent a missing sensor mode. Maximum-only sensor modes still require JPEG only.
+
+## RAW + JPEG at 1×
+
+1. In **Photo**, select **1×** and a standard size such as **12M**. Hold the shutter. A successful pair has matching filenames ending in `.jpg` and `.dng`.
+2. If the camera rejects the combination, hold the shutter to see why. When offered, tap **Try** to switch to a standard JPEG size or **Auto 1×**. Check your framing and hold the shutter again. Auto lets the phone select the lens.
+3. Open **Settings → Camera info → RAW** to check the configured sensor size or the reason RAW is unavailable. A configured stream can still fail at capture. If the JPEG completes but the DNG fails, look for **JPEG only** in the save message.
+
+<p align="center">
+<a href="screenshots/raw.webp"><img src="screenshots/raw.webp" width="38%" alt="Successful RAW + JPEG save at 1× on the Android emulator"></a>
+<a href="screenshots/raw-unavailable.webp"><img src="screenshots/raw-unavailable.webp" width="38%" alt="RAW unavailable after a virtual camera rejected DNG data"></a>
+</p>
+
+*Two Android 15 emulator cameras. The first saved both files at 1×. The second kept the JPEG when DNG creation failed.*
+
+The app tries the selected lens’s advertised RAW sizes from largest to smallest during setup. For a lens routed through a logical camera, the DNG uses that physical lens’s capture metadata. No synthetic RAW files are created.
 
 ## Video stabilization
 
@@ -182,7 +197,7 @@ The output is `app/build/outputs/apk/debug/app-debug.apk`. The [Android APK work
 
 ### Release checklist
 
-For each update, review every Markdown file, including the issue template. Update the download, version, checksum, changelog and instructions together. Run **Capture Android screens** in Actions on the release branch. Check the captured images, refresh the README and this guide, then verify the links on the default branch. Use an actual flash-equipped phone to test light timing.
+For each update, review every Markdown file, including the issue template. Update the download, version, checksum, changelog and instructions together. The **Capture Android screens** workflow runs when an APK changes on a `release/nekocapture-*` branch. You can also run it manually in Actions. Check the captured images, refresh the README and this guide, then verify the links on the default branch. Use an actual flash-equipped phone to test light timing.
 
 ## Device test checklist
 
@@ -191,7 +206,7 @@ Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains 
 1. Toggle Full/Fit and compare framing against a saved image. Check the Photo/Video swipe and ensure a pinch does not change modes. Check Camera info. Select a 30-second light timeout and try the lowest level on a stationary object.
 2. Record a short silent video. Zoom both ways and change brightness by one step. Check playback, orientation, timer and saved size.
 3. Check timeout during recording, then stop. Confirm the light is off after leaving the app. Test microphone denial and a separate opt-in clip.
-4. Compare two JPEG sizes, test RAW pairing and try another camera if exposed.
+4. Hold at 1× and verify the matching JPEG and DNG open correctly. Compare the 1× lens with Auto. Test a JPEG-only mode, the Try button where available, and a normal tap after a rejected pair.
 5. Test Gallery and a chosen folder with JPEG, DNG and MP4. Reopen the app to check the saved destination. Test an unavailable folder and verify local recovery.
 6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
 7. Compare Auto, Flash at low and medium levels, Pulse and Torch on a stationary object. Check that switching to HDR disables photo lighting.

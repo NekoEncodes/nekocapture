@@ -6,6 +6,16 @@ final class CaptureMath {
     static final long RESERVE = 128L * 1024 * 1024;
     private CaptureMath() {}
 
+    static boolean rawFrameMatches(Long timestamp,long imageTime) {
+        return timestamp==null || timestamp==imageTime;
+    }
+
+    // Prefer a regular 4:3 JPEG near 12 MP for the compatibility retry.
+    static long rawJpegCost(int width,int height) {
+        return Math.abs((long)width*height-12_000_000L)+
+                Math.abs(3L*width-4L*height)*3000L;
+    }
+
     // Convert a portrait preview point to normalized sensor coordinates.
     static float[] sensorPoint(float x,float y,int rotation,boolean mirror) {
         if (mirror) x = 1-x;

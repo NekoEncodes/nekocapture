@@ -23,3 +23,4 @@ title: "[Bug] "
 - For lighting issues, include the light mode, level and whether the image was dark.
 - For gallery issues, include your save location type and which app opened. Leave out full paths.
 - For video issues, include the requested size and fps, Last video search and Last video from Camera info. Remove file paths.
+- For RAW issues, include the lens, MP setting, RAW line from Camera info, and whether you got a JPG, a DNG or both.

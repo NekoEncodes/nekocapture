@@ -749,12 +749,15 @@ public class CameraActivity extends Activity {
         });
     }
 
+    private CaptureResult sensorResult(TotalCaptureResult result) {
+        if (physicalId==null) return result;
+        return Build.VERSION.SDK_INT>=31 ? result.getPhysicalCameraTotalResults().get(physicalId) :
+                result.getPhysicalCameraResults().get(physicalId);
+    }
+
     private CaptureResult reportedResult(TotalCaptureResult result) {
-        if (physicalId!=null) {
-            CaptureResult physical = result.getPhysicalCameraResults().get(physicalId);
-            if (physical!=null) return physical;
-        }
-        return result;
+        CaptureResult sample=sensorResult(result);
+        return sample!=null ? sample : result;
     }
 
     private String lensReading(TotalCaptureResult result) {
@@ -1334,7 +1337,7 @@ public class CameraActivity extends Activity {
             (Build.VERSION.SDK_INT<29 ? "Unavailable" : hot() ? "Light locked" : "Below cutoff")+
             "\n\nTorch levels are device-defined steps. The phone controls the LED driver."+
             "\n\n"+(video ? codecName()+" MP4   ·   "+movieSize+"   ·   "+movies.range(movieSize,fps)+" fps"
-                    : "JPEG   ·   "+selectedSize+"\nRAW   ·   "+(raw!=null ? "Available" : "Unavailable"))+"\n\nLast video · "+(lastClip.isEmpty()?"None yet":lastClip);
+                    : "JPEG   ·   "+selectedSize+"\nRAW   ·   "+rawReason)+"\n\nLast video · "+(lastClip.isEmpty()?"None yet":lastClip);
         if (!lastScan.isEmpty()) details+="\n\nLast video search · "+lastScan;
         new android.app.AlertDialog.Builder(this).setTitle("Camera info")
             .setMessage(details).setPositiveButton("Close",null).show();
@@ -1476,6 +1479,7 @@ public class CameraActivity extends Activity {
             repeat();
             return;
         }
+        if (pair && (raw==null || rawBlocked)) { explainRaw(); return; }
         int seconds = prefs.getInt("delay",0);
         if (seconds==0) { take(pair); return; }
         enable(false);
@@ -1843,10 +1847,7 @@ public class CameraActivity extends Activity {
                 resolution.setText(PhotoModes.badge(selectedSize));
                 softwareJpeg = physicalId!=null && yuvRoutes.contains(routeKey());
                 jpeg = reader(selectedSize,softwareJpeg ? ImageFormat.YUV_420_888 : ImageFormat.JPEG);
-                Size[] rawSizes = maxPixels || physicalId!=null ? null : map.getOutputSizes(ImageFormat.RAW_SENSOR);
-                if (rawSizes != null && rawSizes.length>0)
-                    raw = reader(Collections.max(Arrays.asList(rawSizes),
-                            Comparator.comparingLong(CameraActivity::area)),ImageFormat.RAW_SENSOR);
+                prepareRaw(map);
             }
             configureZoom();
             steady.setVisibility(video && stabilizer.options.size()>1 ? View.VISIBLE : View.GONE);
@@ -1902,6 +1903,95 @@ public class CameraActivity extends Activity {
             level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
             frame.addView(level,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         } catch (Exception e) { if (!recoverMode()) fail(); }
+    }
+
+    private final Deque<Size> rawSizes=new ArrayDeque<>();
+    private String rawReason="";
+    private boolean rawBlocked;
+    private String rejectedRawRoute;
+
+    private static List<Size> sensorSizes(android.hardware.camera2.params.StreamConfigurationMap map) {
+        List<Size> sizes=new ArrayList<>();
+        for (Size[] group:new Size[][]{map.getOutputSizes(ImageFormat.RAW_SENSOR),
+                map.getHighResolutionOutputSizes(ImageFormat.RAW_SENSOR)}) {
+            if (group!=null) for (Size size:group) if (!sizes.contains(size)) sizes.add(size);
+        }
+        sizes.sort(Comparator.comparingLong(CameraActivity::area).reversed());
+        return sizes;
+    }
+
+    private void prepareRaw(android.hardware.camera2.params.StreamConfigurationMap map) {
+        rawSizes.clear();
+        rawBlocked=false;
+        boolean rejected=routeKey().equals(rejectedRawRoute);
+        rejectedRawRoute=null;
+        if (rejected) {
+            rawReason="Camera failed the RAW + JPEG capture.";
+            return;
+        }
+        if (maxPixels) {
+            rawReason="This resolution uses maximum sensor mode.";
+            return;
+        }
+        rawReason="This lens lists no RAW sensor sizes.";
+        try {
+            rawSizes.addAll(sensorSizes(map));
+            if (!rawSizes.isEmpty()) nextRawSize();
+        } catch (RuntimeException e) {
+            rawReason="Camera could not list RAW sizes.";
+        }
+    }
+
+    private void nextRawSize() {
+        rawReason="Camera rejected RAW with this JPEG and preview.";
+        while (!rawSizes.isEmpty()) {
+            Size size=rawSizes.removeFirst();
+            try {
+                raw=reader(size,ImageFormat.RAW_SENSOR);
+                rawReason="Available · "+size;
+                return;
+            } catch (IllegalArgumentException | UnsupportedOperationException ignored) {
+                // Skip a size the framework advertised but cannot allocate.
+            }
+        }
+    }
+
+    private void explainRaw() {
+        if (lit) toggleLight(false);
+        android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this)
+                .setTitle("RAW + JPEG unavailable").setMessage(rawReason+" Tap the shutter for JPEG.")
+                .setNegativeButton("Close",null);
+        int token=generation;
+        List<String> candidates=new ArrayList<>();
+        candidates.add(selectedId);
+        if (!front && lenses.primary!=null && !selectedId.equals(lenses.primary)) candidates.add(lenses.primary);
+        for (String id:candidates) {
+            try {
+                CameraCharacteristics c=getSystemService(CameraManager.class).getCameraCharacteristics(id);
+                android.hardware.camera2.params.StreamConfigurationMap map=c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                if (sensorSizes(map).isEmpty()) continue;
+                Size best=null;
+                for (Size size:map.getOutputSizes(ImageFormat.JPEG)) {
+                    if (best==null || CaptureMath.rawJpegCost(size.getWidth(),size.getHeight()) <
+                            CaptureMath.rawJpegCost(best.getWidth(),best.getHeight())) best=size;
+                }
+                if (best==null || (id.equals(selectedId) && best.equals(selectedSize))) continue;
+                Size target=best;
+                String option=friendly(id)+(lenses.auto(id)?" 1×":"")+" · "+PhotoModes.badge(target);
+                dialog.setMessage(rawReason+" Try "+option+" and hold the shutter again. Tap for JPEG only.")
+                        .setPositiveButton("Try "+option,(d,i) -> {
+                            if (generation!=token || video) return;
+                            selectedId=id;
+                            resetLens();
+                            selectedSize=target;
+                            restart();
+                        });
+                break;
+            } catch (CameraAccessException | RuntimeException ignored) {
+                // Leave regular JPEG capture available.
+            }
+        }
+        dialog.show();
     }
 
     private void configure(int token) {
@@ -1988,6 +2078,7 @@ public class CameraActivity extends Activity {
         if (raw == null) { if (!recoverMode()) fail(); return; }
         raw.close();
         raw = null;
+        nextRawSize();
         configure(token);
     }
 
@@ -2131,14 +2222,21 @@ public class CameraActivity extends Activity {
     }
 
     private void captureError(Shot current) {
+        if (shot!=current) return;
         current.release();
         shot = null;
+        if (current.pair) {
+            rejectedRawRoute=routeKey();
+            message("RAW capture failed · hold again for options");
+            restart();
+            return;
+        }
         if (!recoverMode()) fail();
     }
 
     private void take(boolean pair) {
         if (session == null || shot != null || saving.contains(jpeg) || !shutter.isEnabled()) return;
-        if (pair && raw == null) { status.setText("RAW unavailable · tap for JPEG"); return; }
+        if (pair && (raw==null || rawBlocked)) { explainRaw(); return; }
         enable(false);
         status.setText("Capturing…");
         shutter.animate().scaleX(.88f).scaleY(.88f).setDuration(70).withEndAction(() ->
@@ -2226,6 +2324,7 @@ public class CameraActivity extends Activity {
                     if (shot != current) return;
                     current.source = lensReading(result);
                     current.result = result;
+                    if (current.pair) current.rawResult=sensorResult(result);
                     if (current.held) repeat();
                     if (shot==current) current.finishIfReady();
                 }
@@ -2233,7 +2332,11 @@ public class CameraActivity extends Activity {
                     if (shot == current) captureError(current);
                 }
             },main);
-            main.postDelayed(() -> { if (shot == current) captureError(current); },maxPixels ? 25000 : 10000);
+            main.postDelayed(() -> {
+                if (shot!=current) return;
+                if (current.pair && current.jpg!=null && current.result!=null) current.finish(true);
+                else captureError(current);
+            },maxPixels ? 25000 : 10000);
         } catch (Exception e) { captureError(current); }
     }
 
@@ -2251,6 +2354,8 @@ public class CameraActivity extends Activity {
         final boolean pair;
         Image jpg, sensor;
         TotalCaptureResult result;
+        CaptureResult rawResult;
+        String rawError;
         Shot(boolean pair) { this.pair = pair; }
 
         boolean accept(Image image) {
@@ -2265,8 +2370,10 @@ public class CameraActivity extends Activity {
             if (sensor != null) { sensor.close(); sensor = null; }
         }
 
-        void finishIfReady() {
-            if (result==null || jpg==null || (pair && sensor==null)) return;
+        void finishIfReady() { finish(false); }
+
+        void finish(boolean timedOut) {
+            if (result==null || jpg==null || (pair && sensor==null && !timedOut)) return;
             int token = generation;
             CameraCharacteristics metadata = info;
             MediaDestination output = new MediaDestination(CameraActivity.this,prefs);
@@ -2286,14 +2393,14 @@ public class CameraActivity extends Activity {
                     String details = source+" · "+(bounds.outWidth>0 ?
                             bounds.outWidth+"×"+bounds.outHeight : "size unknown");
                     main.post(() -> lastPhotoLens = details);
-                    String suffix="";
+                    String suffix=pair ? (rawError==null ? " · RAW + JPEG" : " · JPEG only · "+rawError) : "";
                     if (look!=null) {
                         File graded=Looks.grade(files[0],look,mix,quality);
                         if (graded!=null) {
                             files=Arrays.copyOf(files,files.length+1);
                             files[files.length-1]=graded;
-                            suffix=" · LUT copy";
-                        } else suffix=" · Original only";
+                            suffix+=" · LUT copy";
+                        } else suffix+=" · Original only";
                     }
                     message = output.publish(files)+suffix;
                 } catch (Exception e) { message = "Save failed · check free space"; }
@@ -2307,6 +2414,10 @@ public class CameraActivity extends Activity {
                         oldJpeg.close();
                         if (oldRaw != null) oldRaw.close();
                         return;
+                    }
+                    if (rawError!=null) {
+                        rawReason=rawError;
+                        rawBlocked=true;
                     }
                     enable(true);
                     status.setText(label);
@@ -2328,15 +2439,27 @@ public class CameraActivity extends Activity {
                     java.nio.ByteBuffer data = jpg.getPlanes()[0].getBuffer();
                     while (data.hasRemaining()) out.getChannel().write(data);
                 }
+                // A completed JPEG must survive missing physical metadata or DNG write errors.
+                complete = true;
                 if (pair) {
-                    try (DngCreator dng = new DngCreator(metadata,result);
-                         FileOutputStream out = new FileOutputStream(negative)) {
+                    if (rawResult==null) rawError="Missing lens metadata.";
+                    else if (sensor==null) rawError="RAW frame missing.";
+                    else if (!CaptureMath.rawFrameMatches(rawResult.get(CaptureResult.SENSOR_TIMESTAMP),
+                            sensor.getTimestamp())) rawError="RAW frame timestamp mismatch.";
+                    else try (DngCreator dng=new DngCreator(metadata,rawResult);
+                              FileOutputStream out=new FileOutputStream(negative)) {
                         dng.setOrientation(new int[]{1,6,3,8}[orientation/90]);
                         dng.writeImage(out,sensor);
+                    } catch (IOException | RuntimeException e) {
+                        negative.delete();
+                        rawError=e instanceof IllegalStateException ? "Incomplete RAW metadata." :
+                                e instanceof IOException ? "DNG write failed. Check storage." :
+                                "Camera rejected the DNG data.";
+                        if (Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk_gphone"))
+                            android.util.Log.w("NekoRaw","Emulator DNG failure",e);
                     }
                 }
-                complete = true;
-                return pair ? new File[]{photo,negative} : new File[]{photo};
+                return pair && rawError==null ? new File[]{photo,negative} : new File[]{photo};
             } finally {
                 if (!complete) {
                     photo.delete();

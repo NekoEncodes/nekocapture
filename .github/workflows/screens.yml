@@ -1,10 +1,17 @@
 name: Capture Android screens
 on:
   workflow_dispatch:
+  push:
+    branches: ['release/nekocapture-*']
+    paths: ['downloads/*.apk', '.github/workflows/screens.yml']
 permissions:
   contents: read
 jobs:
   screenshots:
+    strategy:
+      fail-fast: false
+      matrix:
+        camera: [virtualscene, emulated]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -28,7 +35,7 @@ jobs:
           fi
           cat "$ANDROID_AVD_HOME/neko.ini"
           emulator -list-avds
-          emulator -avd neko -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -camera-back virtualscene -no-boot-anim > /tmp/emulator-log 2>&1 &
+          emulator -avd neko -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -camera-back ${{ matrix.camera }} -no-boot-anim > /tmp/emulator-log 2>&1 &
           pid=$!
           sleep 8
           kill -0 "$pid" || { tail -60 /tmp/emulator-log; exit 1; }
@@ -99,6 +106,18 @@ jobs:
               shot('sizes')
               back()
               time.sleep(2)
+              adb('shell','settings','put','secure','long_press_timeout',400)
+              def hold():
+                  adb('shell','input','touchscreen','swipe',360,1350,360,1350,1600)
+                  open('screens/raw.png','wb').write(adb('exec-out','screencap','-p'))
+                  time.sleep(4)
+              hold()
+              adb('shell','uiautomator','dump','/sdcard/window.xml')
+              if b'RAW + JPEG unavailable' not in adb('exec-out','cat','/sdcard/window.xml'):
+                  hold()
+              sp.run(['adb','shell','ls','/sdcard/Android/data/com.fastcapnow.app/files/Pictures/'],timeout=15)
+              back()
+              ensure()
               touch(110,1350)
               # Check the receiving activity without collecting any third-party gallery screens.
               print(adb('shell','dumpsys','activity','activities').decode().split('mResumedActivity')[-1][:160])
@@ -106,10 +125,10 @@ jobs:
               shot('startup')
           PY
       - if: always()
-        run: adb logcat -d -s AndroidRuntime:E | tail -50 || true
+        run: adb logcat -d -s AndroidRuntime:E NekoRaw:W DngCreator:V DngCreator_JNI:V | tail -80 || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: neko-screens
+          name: neko-screens-${{ matrix.camera }}
           path: screens/*.png
           retention-days: 2

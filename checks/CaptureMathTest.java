@@ -8,6 +8,11 @@ public final class CaptureMathTest {
     }
 
     public static void main(String[] args) {
+        check(CaptureMath.rawFrameMatches(123456789123L,123456789123L));
+        check(!CaptureMath.rawFrameMatches(123456789123L,123456789124L));
+        check(CaptureMath.rawFrameMatches(null,42L));
+        check(CaptureMath.rawJpegCost(4000,3000)<CaptureMath.rawJpegCost(8000,6000));
+        check(CaptureMath.rawJpegCost(4080,3060)<CaptureMath.rawJpegCost(3840,2160));
         java.util.SortedMap<Float,String> modules = new java.util.TreeMap<>();
         modules.put(.6f,"wide");
         check(CaptureMath.route(modules,"auto",1).equals("auto"));
