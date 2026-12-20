@@ -42,6 +42,9 @@ public class CameraActivity extends Activity {
     private Button control(LinearLayout row, View.OnClickListener action) {
         Button button = new Button(this);
         button.setTextSize(13);
+        button.setPadding(2,0,2,0);
+        button.setMaxLines(1);
+        button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         button.setAllCaps(false);
         button.setEnabled(false);
         button.setOnClickListener(action);
@@ -66,7 +69,7 @@ public class CameraActivity extends Activity {
 
     private void chooseLens() {
         List<String> ids = new ArrayList<>(cameras.keySet());
-        choose("Rear cameras",cameras.values().toArray(new String[0]),ids.indexOf(selectedId),i -> {
+        choose("Cameras",cameras.values().toArray(new String[0]),ids.indexOf(selectedId),i -> {
             selectedId = ids.get(i);
             resetLens();
             restart();
@@ -85,6 +88,7 @@ public class CameraActivity extends Activity {
         }
         choose("JPEG resolution",labels,sizes.indexOf(selectedSize),i -> {
             selectedSize = sizes.get(i);
+            prefs.edit().putString("photo."+selectedId,selectedSize.toString()).apply();
             restart();
         });
     }
@@ -101,8 +105,8 @@ public class CameraActivity extends Activity {
         cameras.clear();
         for (String id : manager.getCameraIdList()) {
             CameraCharacteristics c = manager.getCameraCharacteristics(id);
-            if (!Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK).equals(
-                    c.get(CameraCharacteristics.LENS_FACING))) continue;
+            Integer facing = c.get(CameraCharacteristics.LENS_FACING);
+            if (facing==null || facing==CameraCharacteristics.LENS_FACING_EXTERNAL) continue;
             android.hardware.camera2.params.StreamConfigurationMap streams =
                     c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             if (streams == null || streams.getOutputSizes(ImageFormat.JPEG)==null ||
@@ -110,14 +114,161 @@ public class CameraActivity extends Activity {
             float[] focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
             String detail = c.getPhysicalCameraIds().size()>1 ? "Automatic" :
                     focal==null || focal.length==0 ? "Rear" : focal[0]+" mm";
-            cameras.put(id,"Camera "+id+"  ·  "+detail);
+            cameras.put(id,(facing==CameraCharacteristics.LENS_FACING_FRONT ? "Front " : "Rear ")+id+"  ·  "+detail);
         }
         if (!cameras.containsKey(selectedId)) {
             selectedId = cameras.keySet().iterator().next();
+            for (String id : cameras.keySet()) if (cameras.get(id).startsWith("Rear")) { selectedId = id; break; }
             resetLens();
         }
-        lens.setText("Lens "+selectedId);
+        prefs.edit().putString("lens",selectedId).apply();
+        lens.setText(cameras.get(selectedId).split("  ")[0]);
         lens.setVisibility(cameras.size()>1 ? View.VISIBLE : View.GONE);
+    }
+
+    private QuickSetup setup;
+    private LevelView level;
+    private OrientationEventListener orientationListener;
+    private int phoneDegrees;
+    private boolean front, hevc, askForAudio;
+    private Button speed;
+    private String lastClip = "";
+    private final ExecutorService scanner = Executors.newSingleThreadExecutor();
+
+    private int fileRotation() {
+        return CaptureMath.orientation(rotation,phoneDegrees,front);
+    }
+
+    private String codecName() { return hevc ? "H.265" : "H.264"; }
+
+    private void showSetup() {
+        if (lit) toggleLight(false);
+        setup.show(this::applySetup);
+    }
+
+    private void applySetup() {
+        video = prefs.getBoolean("startVideo",false);
+        hevc = prefs.getBoolean("hevc",false);
+        fps = prefs.getInt("rate",30);
+        movies = null;
+        movieSize = null;
+        askForAudio = prefs.getBoolean("audio",false)
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED;
+        restart();
+        if (active) requestSound();
+    }
+
+    private void requestSound() {
+        if (askForAudio) {
+            askForAudio = false;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},2);
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if (requestCode==QuickSetup.PICK_FOLDER) {
+            setup.folderResult(resultCode,data);
+            applySetup();
+        }
+    }
+
+    private void chooseCodec() {
+        choose("MP4 video codec",new String[]{"H.264 · AVC","H.265 · HEVC"},hevc?1:0,i -> {
+            hevc = i==1;
+            movieSize = null;
+            fps = prefs.getInt("rate",30);
+            movies = null;
+            prefs.edit().putBoolean("hevc",hevc).apply();
+            restart();
+        });
+    }
+
+    private void chooseRate() {
+        List<Integer> rates = movies.rates(movieSize);
+        List<String> labels = new ArrayList<>();
+        for (int rate : rates) labels.add(rate+" fps   ·   "+movies.range(movieSize,rate));
+        labels.add("Find all 60 fps modes…");
+        choose(movieSize+" · "+codecName(),labels.toArray(new String[0]),rates.indexOf(fps),i -> {
+            if (i==rates.size()) { findSixty(); return; }
+            fps = rates.get(i);
+            prefs.edit().putInt("rate",fps).apply();
+            restart();
+        });
+    }
+
+    private void findSixty() {
+        int token = generation;
+        if (lit) toggleLight(false);
+        enable(false);
+        status.setText("Checking cameras and codecs…");
+        Map<String,String> devices = new LinkedHashMap<>(cameras);
+        CameraManager manager = getSystemService(CameraManager.class);
+        scanner.execute(() -> {
+            List<String> labels = new ArrayList<>();
+            List<Runnable> modes = new ArrayList<>();
+            StringBuilder report = new StringBuilder();
+            for (String id : devices.keySet()) {
+                try {
+                    CameraCharacteristics c = manager.getCameraCharacteristics(id);
+                    report.append(devices.get(id)).append("\n").append(Arrays.toString(
+                            c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))).append("\n");
+                    for (boolean efficient : new boolean[]{false,true}) {
+                        VideoModes candidate = new VideoModes(c,
+                                c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP),efficient);
+                        for (Size size : candidate.sizes()) {
+                            if (!candidate.rates(size).contains(60)) continue;
+                            labels.add(devices.get(id)+"\n"+size+" · "+(efficient?"H.265":"H.264")+
+                                    " · "+candidate.range(size,60)+" fps");
+                            modes.add(() -> {
+                                if (!id.equals(selectedId)) resetLens();
+                                selectedId = id;
+                                movies = candidate;
+                                movieSize = size;
+                                hevc = efficient;
+                                fps = 60;
+                                prefs.edit().putInt("rate",60).putBoolean("hevc",hevc).apply();
+                                restart();
+                            });
+                        }
+                    }
+                } catch (Exception unavailable) { report.append("Camera unavailable\n"); }
+            }
+            main.post(() -> {
+                if (generation!=token || !active) return;
+                enable(true);
+                status.setText("Choose a video mode");
+                if (modes.isEmpty()) {
+                    new android.app.AlertDialog.Builder(this).setTitle("No compatible 60 fps mode")
+                        .setMessage("Camera2 must expose a 60 fps range with a fast enough preview, video stream and encoder. Reported ranges\n\n"+report)
+                        .setPositiveButton("Close",null).show();
+                } else choose("60 fps targets",labels.toArray(new String[0]),-1,i -> modes.get(i).run());
+            });
+        });
+    }
+
+    private void loadMovies(android.hardware.camera2.params.StreamConfigurationMap map) {
+        if (movies == null || movies.hevc!=hevc) movies = new VideoModes(info,map,hevc);
+        if (movies.sizes().isEmpty() && hevc) {
+            hevc = false;
+            movies = new VideoModes(info,map,false);
+            message("H.265 unavailable on this camera · trying H.264");
+        }
+        if (movies.sizes().isEmpty()) {
+            message("No compatible video modes on this camera");
+            video = false;
+            updateButtons();
+            return;
+        }
+        if (movieSize==null) {
+            String last = prefs.getString("movie."+selectedId+"."+hevc,"");
+            for (Size size : movies.sizes()) if (size.toString().equals(last)) movieSize = size;
+            Size match = movies.bestFor(fps,movieSize);
+            if (match!=null) movieSize = match;
+        }
+        if (!movies.sizes().contains(movieSize)) movieSize = movies.preferred();
+        configureMovie();
+        prefs.edit().putString("movie."+selectedId+"."+hevc,movieSize.toString()).apply();
     }
 
     private Button modeButton, settings, minus, plus;
@@ -143,9 +294,57 @@ public class CameraActivity extends Activity {
 
     private void setZoom(float value) {
         if (!zoom.isEnabled() || ratios.size()<2) return;
+        focusArea = null;
         ratioSetting = CaptureMath.zoom(value,ratios.get(0),ratios.get(ratios.size()-1));
         zoom.setText(String.format(Locale.US,"%.2f×",ratioSetting));
         repeat();
+    }
+
+    private android.hardware.camera2.params.MeteringRectangle[] focusArea;
+    private boolean supportsRegion(CameraCharacteristics.Key<Integer> key) {
+        Integer count = info.get(key);
+        return count!=null && count>0;
+    }
+
+    private void focusAt(float px,float py) {
+        if (session==null || !shutter.isEnabled() || countdown!=null || view==null ||
+                view.getWidth()==0 || view.getHeight()==0) return;
+        boolean af = supportsRegion(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
+        boolean ae = supportsRegion(CameraCharacteristics.CONTROL_MAX_REGIONS_AE);
+        Rect activeArray = info.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+        if ((!af && !ae) || activeArray==null) { message("Touch metering unavailable"); return; }
+        float x = (px-view.getLeft())/view.getWidth();
+        float y = (py-view.getTop())/view.getHeight();
+        if (x<0 || x>1 || y<0 || y>1) return;
+        float[] point = CaptureMath.sensorPoint(x,y,rotation,front);
+        float aspect = (float)view.getWidth()/view.getHeight();
+        if (rotation%180!=0) aspect = 1/aspect;
+        float scale = nativeZoom ? 1f : ratioSetting;
+        float w = Math.min(activeArray.width(),activeArray.height()*aspect)/scale;
+        float h = w/aspect;
+        int side = Math.max(1,Math.round(Math.min(w,h)*.14f));
+        int left = Math.round(activeArray.exactCenterX()+(point[0]-.5f)*(w-side)-side/2f);
+        int top = Math.round(activeArray.exactCenterY()+(point[1]-.5f)*(h-side)-side/2f);
+        focusArea = new android.hardware.camera2.params.MeteringRectangle[]{
+                new android.hardware.camera2.params.MeteringRectangle(left,top,side,side,900)};
+        android.hardware.camera2.params.MeteringRectangle[] chosen = focusArea;
+        repeat();
+        View marker = new View(this);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setStroke(dp(2),0xffa2fadb);
+        marker.setBackground(ring);
+        frame.addView(marker,new FrameLayout.LayoutParams(dp(54),dp(54)));
+        marker.setX(px-dp(27));
+        marker.setY(py-dp(27));
+        marker.animate().alpha(0f).setStartDelay(700).setDuration(300)
+                .withEndAction(() -> frame.removeView(marker)).start();
+        main.postDelayed(() -> {
+            if (focusArea==chosen) {
+                focusArea = null;
+                if (session!=null && shutter.isEnabled() && countdown==null) repeat();
+            }
+        },4000);
     }
 
     private void addGestures() {
@@ -156,7 +355,15 @@ public class CameraActivity extends Activity {
                 return true;
             }
         });
+        GestureDetector taps = new GestureDetector(this,new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent event) { return true; }
+            @Override public boolean onSingleTapUp(MotionEvent event) {
+                focusAt(event.getX(),event.getY());
+                return true;
+            }
+        });
         frame.setOnTouchListener((v,event) -> {
+            taps.onTouchEvent(event);
             detector.onTouchEvent(event);
             return true;
         });
@@ -235,8 +442,8 @@ public class CameraActivity extends Activity {
             "\nZoom   ·   "+range+"\nThermal status   ·   "+
             (Build.VERSION.SDK_INT<29 ? "Unavailable" : hot() ? "Light locked" : "Below cutoff")+
             "\n\nTorch levels are device-defined steps. The phone controls the LED driver."+
-            "\n\n"+(video ? "H.264 MP4   ·   "+movieSize+"   ·   "+movies.range(movieSize,fps)+" fps"
-                    : "JPEG   ·   "+selectedSize+"\nRAW   ·   "+(raw!=null ? "Available" : "Unavailable"));
+            "\n\n"+(video ? codecName()+" MP4   ·   "+movieSize+"   ·   "+movies.range(movieSize,fps)+" fps"
+                    : "JPEG   ·   "+selectedSize+"\nRAW   ·   "+(raw!=null ? "Available" : "Unavailable"))+"\n\nLast video · "+(lastClip.isEmpty()?"None yet":lastClip);
         new android.app.AlertDialog.Builder(this).setTitle("Camera info")
             .setMessage(details).setPositiveButton("Close",null).show();
     }
@@ -253,14 +460,14 @@ public class CameraActivity extends Activity {
             long free = freeBytes();
             String time = android.text.format.DateFormat.getTimeFormat(CameraActivity.this).format(new Date());
             String space = android.text.format.Formatter.formatFileSize(CameraActivity.this,free);
-            clock.setText(time+"   ·   "+space+" free");
+            clock.setText(time+"   ·   "+space+" free locally");
             boolean low = free <= CaptureMath.RESERVE;
             clock.setTextColor(low ? 0xffff8080 : 0xffc5ccd6);
             if (video && movieSize != null) {
                 int bitrate = CaptureMath.bitrate(movieSize.getWidth(),movieSize.getHeight(),fps);
                 long left = CaptureMath.remaining(free,bitrate,audio());
                 String label = recording() ? "● REC "+CaptureMath.duration(clip.elapsed()) :
-                        fps+" fps  ·  "+(audio() ? "Mic on" : "Silent");
+                        codecName()+"  ·  "+(audio() ? "Mic on" : "Silent");
                 meter.setText(label+"    ~"+CaptureMath.duration(left)+" left");
                 meter.setTextColor(recording() ? 0xffff8585 : 0xffbff9de);
                 if (low && recording()) endVideo("Low space");
@@ -278,13 +485,19 @@ public class CameraActivity extends Activity {
         for (int i=0;i<labels.length;i++) labels[i] = choices.get(i).toString().replace("x"," × ");
         choose("Video resolution",labels,choices.indexOf(movieSize),i -> {
             movieSize = choices.get(i);
+            fps = prefs.getInt("rate",30);
             restart();
         });
     }
 
     private void configureMovie() {
         List<Integer> rates = movies.rates(movieSize);
-        if (!rates.contains(fps)) fps = rates.get(0);
+        if (!rates.contains(fps)) {
+            if (fps==60) message("60 fps unavailable here · tap FPS to search");
+            fps = rates.get(0);
+        }
+        speed.setText(fps+" fps");
+        speed.setVisibility(View.VISIBLE);
         resolution.setText(movieSize.getHeight()+"p");
     }
 
@@ -301,7 +514,7 @@ public class CameraActivity extends Activity {
         try {
             VideoClip current = new VideoClip(dir);
             clip = current;
-            current.prepare(movieSize,fps,rotation,audio(),() -> {
+            current.prepare(movieSize,fps,fileRotation(),audio(),hevc,() -> {
                 if (clip == current) endVideo("Recorder error");
             });
             session.close();
@@ -325,9 +538,31 @@ public class CameraActivity extends Activity {
         clip = null;
         boolean started = current.running();
         boolean saved = current.finish();
-        if (started) message(saved ? "Saved MP4 in Movies" : "Clip could not be saved");
+        if (started && !saved) message("Clip could not be saved");
+        if (saved) {
+            MediaDestination output = new MediaDestination(this,prefs);
+            message("Finalizing MP4…");
+            writer.execute(() -> {
+                int average = current.averageFps();
+                String label = output.publish(current.file())+
+                        (average>0 ? " · "+average+" fps average" : " · frame rate unknown");
+                main.post(() -> {
+                    lastClip = label;
+                    if (active) message(label);
+                });
+            });
+        }
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         updateButtons();
+    }
+
+    @Override public boolean onKeyDown(int keyCode,KeyEvent event) {
+        if ((keyCode==KeyEvent.KEYCODE_VOLUME_UP || keyCode==KeyEvent.KEYCODE_VOLUME_DOWN)
+                && prefs.getBoolean("volume",false)) {
+            if (event.getRepeatCount()==0 && shutter.isEnabled()) press(false);
+            return true;
+        }
+        return super.onKeyDown(keyCode,event);
     }
 
     private void press(boolean pair) {
@@ -377,18 +612,19 @@ public class CameraActivity extends Activity {
     private void showSettings() {
         int token = generation;
         Map<String,Runnable> actions = new LinkedHashMap<>();
-        actions.put("Rear camera   ·   "+cameras.get(selectedId),this::chooseLens);
+        actions.put("Setup & storage   ·   "+new MediaDestination(this,prefs).label(),this::showSetup);
+        actions.put("Camera   ·   "+cameras.get(selectedId),this::chooseLens);
+        if (level.available()) actions.put("Level   ·   "+(prefs.getBoolean("level",true) ? "On" : "Off"),() -> {
+            prefs.edit().putBoolean("level",!prefs.getBoolean("level",true)).apply();
+            level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
+        });
+        actions.put("Volume shutter   ·   "+(prefs.getBoolean("volume",false) ? "On" : "Off"),
+                () -> toggle("volume"));
         if (video) {
             actions.put("Video size   ·   "+movieSize,this::chooseVideoSize);
-            actions.put("Frame rate   ·   "+fps+" fps",() -> {
-                List<Integer> rates = movies.rates(movieSize);
-                String[] labels = new String[rates.size()];
-                for (int i=0;i<labels.length;i++) labels[i] = rates.get(i)+" fps";
-                choose("Target frame rate",labels,rates.indexOf(fps),i -> {
-                    fps = rates.get(i);
-                    restart();
-                });
-            });
+            actions.put("Video format   ·   "+codecName(),this::chooseCodec);
+            actions.put("Frame rate   ·   "+fps+" fps",this::chooseRate);
+            actions.put("Find all 60 fps modes",this::findSixty);
             actions.put("Microphone   ·   "+(audio() ? "On" : "Off"),() -> {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},2);
@@ -441,6 +677,7 @@ public class CameraActivity extends Activity {
         actions.put("Camera info",this::showCameraInfo);
         actions.put("Reset camera settings",() -> {
             prefs.edit().clear().apply();
+            video = hevc = false;
             selectedId = null;
             movieSize = null;
             fps = 30;
@@ -459,7 +696,7 @@ public class CameraActivity extends Activity {
         exposure = 0;
         whiteBalance = CaptureRequest.CONTROL_AWB_MODE_AUTO;
         movies = null;
-        fps = 30;
+        fps = prefs.getInt("rate",30);
     }
 
     private void configureZoom() {
@@ -518,6 +755,19 @@ public class CameraActivity extends Activity {
             return i;
         });
         prefs = getSharedPreferences("camera",MODE_PRIVATE);
+        setup = new QuickSetup(this,prefs);
+        selectedId = prefs.getString("lens",null);
+        video = prefs.getBoolean("startVideo",false);
+        fps = prefs.getInt("rate",30);
+        hevc = prefs.getBoolean("hevc",false);
+        orientationListener = new OrientationEventListener(this) {
+            @Override public void onOrientationChanged(int angle) {
+                if (angle==ORIENTATION_UNKNOWN) return;
+                int nearest = ((angle+45)/90*90)%360;
+                int delta = Math.abs(angle-nearest);
+                if (Math.min(delta,360-delta)<35) phoneDegrees = nearest;
+            }
+        };
         clock = new TextView(this);
         clock.setGravity(Gravity.CENTER);
         clock.setTextSize(13);
@@ -534,6 +784,8 @@ public class CameraActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         lens = control(row,v -> chooseLens());
         resolution = control(row,v -> { if (video) chooseVideoSize(); else chooseSize(); });
+        speed = control(row,v -> chooseRate());
+        speed.setVisibility(View.GONE);
         settings = control(row,v -> showSettings());
         settings.setText("Settings");
         root.addView(row,-1,dp(48));
@@ -612,24 +864,29 @@ public class CameraActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         active = true;
+        orientationListener.enable();
+        requestSound();
         tick.run();
         frame.post(this::start);
     }
 
     @Override protected void onPause() {
         active = false;
+        orientationListener.disable();
         main.removeCallbacks(tick);
         closeCamera();
         super.onPause();
     }
 
     @Override protected void onDestroy() {
+        scanner.shutdownNow();
         writer.shutdown();
         super.onDestroy();
     }
 
     private void closeCamera() {
         generation++;
+        focusArea = null;
         if (countdown != null) { countdown.cancel(); countdown = null; }
         if (session != null) {
             try { session.stopRepeating(); } catch (CameraAccessException | IllegalStateException ignored) {}
@@ -684,6 +941,7 @@ public class CameraActivity extends Activity {
             updateButtons();
             String id = selectedId;
             info = manager.getCameraCharacteristics(id);
+            front = info.get(CameraCharacteristics.LENS_FACING)==CameraCharacteristics.LENS_FACING_FRONT;
             configureZoom();
             rotation = info.get(CameraCharacteristics.SENSOR_ORIENTATION);
             maximum = strength = 1;
@@ -702,18 +960,9 @@ public class CameraActivity extends Activity {
                     ? View.VISIBLE : View.GONE);
             android.hardware.camera2.params.StreamConfigurationMap map =
                     info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
-            if (video) {
-                if (movies == null) movies = new VideoModes(info,map);
-                if (movies.sizes().isEmpty()) {
-                    message("No compatible H.264 modes on this camera");
-                    video = false;
-                    updateButtons();
-                } else {
-                    if (!movies.sizes().contains(movieSize)) movieSize = movies.preferred();
-                    configureMovie();
-                }
-            }
+            if (video) loadMovies(map);
             if (!video) {
+                speed.setVisibility(View.GONE);
                 Size[] normal = map.getOutputSizes(ImageFormat.JPEG);
                 sizes.clear();
                 sizes.addAll(Arrays.asList(normal));
@@ -721,6 +970,10 @@ public class CameraActivity extends Activity {
                 if (high != null) for (Size size : high)
                     if (!sizes.contains(size)) sizes.add(size);
                 sizes.sort(Comparator.comparingLong(CameraActivity::area).reversed());
+                if (selectedSize==null) {
+                    String savedSize = prefs.getString("photo."+selectedId,"");
+                    for (Size size : sizes) if (size.toString().equals(savedSize)) selectedSize = size;
+                }
                 if (!sizes.contains(selectedSize))
                     selectedSize = Collections.max(Arrays.asList(normal),Comparator.comparingLong(CameraActivity::area));
                 resolution.setText(megapixels(selectedSize));
@@ -731,7 +984,7 @@ public class CameraActivity extends Activity {
                             Comparator.comparingLong(CameraActivity::area)),ImageFormat.RAW_SENSOR);
             }
             Size photo = video ? movieSize : selectedSize;
-            Size preview = Collections.min(Arrays.asList(map.getOutputSizes(SurfaceHolder.class)),
+            Size preview = video ? movies.preview(movieSize,fps) : Collections.min(Arrays.asList(map.getOutputSizes(SurfaceHolder.class)),
                     Comparator.comparingDouble(s -> Math.abs((double)s.getWidth()/s.getHeight()
                             -(double)photo.getWidth()/photo.getHeight())*100
                             + (area(s)>2073600 ? 1000 : 0) + Math.abs(area(s)-1500000)/1500000.0));
@@ -771,6 +1024,9 @@ public class CameraActivity extends Activity {
             int width = Math.min(frame.getWidth(),(int)(frame.getHeight()*ratio));
             frame.addView(view,new FrameLayout.LayoutParams(width,(int)(width/ratio),Gravity.CENTER));
             attachGrid(width,(int)(width/ratio));
+            level = new LevelView(this);
+            level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
+            frame.addView(level,new FrameLayout.LayoutParams(width,(int)(width/ratio),Gravity.CENTER));
         } catch (Exception e) { fail(); }
     }
 
@@ -781,22 +1037,42 @@ public class CameraActivity extends Activity {
         if (jpeg != null) outputs.add(jpeg.getSurface());
         if (raw != null) outputs.add(raw.getSurface());
         try {
-            device.createCaptureSession(outputs,new CameraCaptureSession.StateCallback() {
+            CameraCaptureSession.StateCallback callback = new CameraCaptureSession.StateCallback() {
                 public void onConfigured(CameraCaptureSession value) {
                     if (generation != token) { value.close(); return; }
                     session = value;
                     repeat();
+                    if (generation==token && !prefs.getBoolean("setup",false) && !isFinishing()) showSetup();
                 }
                 public void onConfigureFailed(CameraCaptureSession value) {
                     value.close();
                     if (generation == token) fallback(token);
                 }
-            },main);
+            };
+            if (video) {
+                List<android.hardware.camera2.params.OutputConfiguration> streams = new ArrayList<>();
+                for (Surface surface : outputs)
+                    streams.add(new android.hardware.camera2.params.OutputConfiguration(surface));
+                android.hardware.camera2.params.SessionConfiguration config =
+                        new android.hardware.camera2.params.SessionConfiguration(
+                                android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR,
+                                streams,getMainExecutor(),callback);
+                CaptureRequest.Builder parameters = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+                parameters.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,movies.range(movieSize,fps));
+                config.setSessionParameters(parameters.build());
+                device.createCaptureSession(config);
+            } else device.createCaptureSession(outputs,callback,main);
         } catch (Exception e) { fallback(token); }
     }
 
     private void fallback(int token) {
         if (clip != null) { endVideo("Video configuration rejected · try 1080p at 30 fps"); return; }
+        if (video && fps==60 && movies.rates(movieSize).contains(30)) {
+            fps = 30;
+            message("Camera rejected 60 fps · retrying at 30");
+            restart();
+            return;
+        }
         if (raw == null) { fail(); return; }
         raw.close();
         raw = null;
@@ -806,6 +1082,12 @@ public class CameraActivity extends Activity {
     private CaptureRequest.Builder request(int template) throws CameraAccessException {
         CaptureRequest.Builder b = device.createCaptureRequest(template);
         applyZoom(b);
+        if (focusArea!=null) {
+            if (supportsRegion(CameraCharacteristics.CONTROL_MAX_REGIONS_AF))
+                b.set(CaptureRequest.CONTROL_AF_REGIONS,focusArea);
+            if (supportsRegion(CameraCharacteristics.CONTROL_MAX_REGIONS_AE))
+                b.set(CaptureRequest.CONTROL_AE_REGIONS,focusArea);
+        }
         b.set(CaptureRequest.CONTROL_AE_MODE,CaptureRequest.CONTROL_AE_MODE_ON);
         if (exposure != 0) b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,exposure);
         if (whiteBalance != CaptureRequest.CONTROL_AWB_MODE_AUTO)
@@ -834,6 +1116,7 @@ public class CameraActivity extends Activity {
         settings.setEnabled(editable);
         lens.setEnabled(editable);
         resolution.setEnabled(editable);
+        speed.setEnabled(editable);
         minus.setEnabled(enabled);
         plus.setEnabled(enabled);
         zoom.setEnabled(enabled);
@@ -898,7 +1181,7 @@ public class CameraActivity extends Activity {
         shot = current;
         try {
             CaptureRequest.Builder b = request(CameraDevice.TEMPLATE_STILL_CAPTURE);
-            b.set(CaptureRequest.JPEG_ORIENTATION,rotation);
+            b.set(CaptureRequest.JPEG_ORIENTATION,current.orientation);
             b.set(CaptureRequest.JPEG_QUALITY,(byte)prefs.getInt("quality",95));
             b.addTarget(jpeg.getSurface());
             if (pair) b.addTarget(raw.getSurface());
@@ -917,6 +1200,7 @@ public class CameraActivity extends Activity {
     }
 
     private final class Shot {
+        final int orientation = fileRotation();
         final boolean pair;
         Image jpg, sensor;
         TotalCaptureResult result;
@@ -930,15 +1214,15 @@ public class CameraActivity extends Activity {
         }
 
         void release() {
-            if (jpg != null) jpg.close();
-            if (sensor != null) sensor.close();
+            if (jpg != null) { jpg.close(); jpg = null; }
+            if (sensor != null) { sensor.close(); sensor = null; }
         }
 
         void finishIfReady() {
             if (result==null || jpg==null || (pair && sensor==null)) return;
             int token = generation;
             CameraCharacteristics metadata = info;
-            int orientation = rotation;
+            MediaDestination output = new MediaDestination(CameraActivity.this,prefs);
             shot = null;
             ImageReader oldJpeg = jpeg, oldRaw = raw;
             saving.add(oldJpeg);
@@ -947,8 +1231,9 @@ public class CameraActivity extends Activity {
             writer.execute(() -> {
                 String message;
                 try {
-                    save(metadata,orientation);
-                    message = pair ? "Saved RAW + JPEG" : "Saved JPEG";
+                    File[] files = save(metadata,orientation);
+                    release();
+                    message = output.publish(files);
                 } catch (Exception e) { message = "Save failed · check free space"; }
                 finally { release(); }
                 String label = message;
@@ -966,7 +1251,7 @@ public class CameraActivity extends Activity {
             });
         }
 
-        void save(CameraCharacteristics metadata,int orientation) throws IOException {
+        File[] save(CameraCharacteristics metadata,int orientation) throws IOException {
             File dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
             if (dir == null) throw new IOException("Pictures unavailable");
             String name = "NEKO_"+System.currentTimeMillis();
@@ -986,6 +1271,7 @@ public class CameraActivity extends Activity {
                     }
                 }
                 complete = true;
+                return pair ? new File[]{photo,negative} : new File[]{photo};
             } finally {
                 if (!complete) {
                     photo.delete();

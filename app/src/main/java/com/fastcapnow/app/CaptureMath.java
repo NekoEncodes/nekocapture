@@ -6,6 +6,35 @@ final class CaptureMath {
     static final long RESERVE = 128L * 1024 * 1024;
     private CaptureMath() {}
 
+    // Convert a portrait preview point to normalized sensor coordinates.
+    static float[] sensorPoint(float x,float y,int rotation,boolean mirror) {
+        if (mirror) x = 1-x;
+        switch (rotation) {
+            case 90: return new float[]{y,1-x};
+            case 180: return new float[]{1-x,1-y};
+            case 270: return new float[]{1-y,x};
+            default: return new float[]{x,y};
+        }
+    }
+
+    static float tilt(float x, float y) {
+        double degrees = Math.toDegrees(Math.atan2(x,y));
+        return (float)(degrees - 90 * Math.round(degrees / 90));
+    }
+
+    static boolean supportsFps(long minimumNs, int fps) {
+        return minimumNs >= 0 && fps > 0 && minimumNs <= 1_010_000_000L / fps;
+    }
+
+    static int orientation(int sensorDegrees,int phoneDegrees,boolean front) {
+        return (sensorDegrees + (front ? -phoneDegrees : phoneDegrees) + 360) % 360;
+    }
+
+    static int measuredFps(long frames,long durationMs) {
+        if (durationMs<500 || frames<=0) return 0;
+        return (int)Math.round(frames*1000d/durationMs);
+    }
+
     static int torchLevel(int requested, int maximum) {
         if (maximum <= 1) return 0; // Do not send a manual strength key.
         return Math.max(1, Math.min(requested, maximum));
