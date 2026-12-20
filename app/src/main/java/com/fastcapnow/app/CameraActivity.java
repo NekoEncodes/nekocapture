@@ -177,6 +177,8 @@ public class CameraActivity extends Activity {
         meter = label(13);
         meter.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(meter,-1,dp(24));
+        micMeter=new MicMeter(this);
+        header.addView(micMeter,dp(260),dp(30));
         status = label(13);
         status.setTextColor(FinderArt.MINT);
         status.setBackground(pill(0xc014191e));
@@ -1059,6 +1061,7 @@ public class CameraActivity extends Activity {
 
     private Button settings;
     private TextView clock, meter;
+    private MicMeter micMeter;
     private View grid;
     private android.content.SharedPreferences prefs;
     private boolean video, nativeZoom;
@@ -1484,6 +1487,7 @@ public class CameraActivity extends Activity {
     }
 
     private void finishClip() {
+        micMeter.stop();
         if (clip == null) return;
         VideoClip current = clip;
         clip = null;
@@ -1605,6 +1609,9 @@ public class CameraActivity extends Activity {
             prefs.edit().putBoolean("level",!prefs.getBoolean("level",true)).apply();
             level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
         });
+        if (level.available() && prefs.getBoolean("level",true))
+            actions.put("Vibrate when level   ·   "+(prefs.getBoolean("levelBuzz",true) ? "On" : "Off"),
+                    () -> prefs.edit().putBoolean("levelBuzz",!prefs.getBoolean("levelBuzz",true)).apply());
         actions.put("Volume shutter   ·   "+(prefs.getBoolean("volume",false) ? "On" : "Off"),
                 () -> toggle("volume"));
         if (video) {
@@ -1616,6 +1623,8 @@ public class CameraActivity extends Activity {
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},2);
                 else toggle("audio");
             });
+            if (audio()) actions.put("Mic meter   ·   "+(prefs.getBoolean("micMeter",true) ? "On" : "Off"),
+                    () -> prefs.edit().putBoolean("micMeter",!prefs.getBoolean("micMeter",true)).apply());
             if (stabilizer.options.size()>1)
                 actions.put("Stabilization   ·   "+stabilizer.options.get(stabilizer.mode),this::chooseStabilization);
         } else {
@@ -1956,7 +1965,8 @@ public class CameraActivity extends Activity {
             int width = CaptureMath.previewWidth(frame.getWidth(),frame.getHeight(),ratio,fill);
             frame.addView(view,new FrameLayout.LayoutParams(width,(int)(width/ratio),Gravity.CENTER));
             attachGrid(Math.min(frame.getWidth(),width),Math.min(frame.getHeight(),(int)(width/ratio)));
-            level = new LevelView(this);
+            level = new LevelView(this,() -> active && session!=null && clip==null &&
+                    shot==null && countdown==null && prefs.getBoolean("levelBuzz",true));
             level.setVisibility(prefs.getBoolean("level",true) ? View.VISIBLE : View.GONE);
             frame.addView(level,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         } catch (Exception e) { if (!recoverMode()) fail(); }
@@ -2256,6 +2266,7 @@ public class CameraActivity extends Activity {
             if (clip != null && !recording()) {
                 try { clip.start(); rejectedRecordingLenses.clear(); buildStops(); }
                 catch (RuntimeException e) { endVideo("Could not start recorder"); return; }
+                if (audio() && prefs.getBoolean("micMeter",true)) micMeter.start(clip);
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 updateButtons();
             }

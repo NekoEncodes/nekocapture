@@ -13,8 +13,12 @@ final class LevelView extends View implements SensorEventListener {
     private float x,y;
     private boolean ready;
 
-    LevelView(Context context) {
+    private final CaptureMath.LevelCue cue=new CaptureMath.LevelCue();
+    private final java.util.function.BooleanSupplier canVibrate;
+
+    LevelView(Context context,java.util.function.BooleanSupplier canVibrate) {
         super(context);
+        this.canVibrate=canVibrate;
         manager = context.getSystemService(SensorManager.class);
         Sensor gravity = manager.getDefaultSensor(Sensor.TYPE_GRAVITY);
         sensor = gravity!=null ? gravity : manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
@@ -42,6 +46,9 @@ final class LevelView extends View implements SensorEventListener {
         x += weight*(event.values[0]-x);
         y += weight*(event.values[1]-y);
         ready = true;
+        boolean enabled=isShown() && hasWindowFocus() && canVibrate.getAsBoolean();
+        if (cue.update(x,y,event.timestamp/1_000_000L,enabled))
+            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
         invalidate();
     }
 
@@ -54,7 +61,7 @@ final class LevelView extends View implements SensorEventListener {
             line.setStyle(Paint.Style.STROKE);
             canvas.drawCircle(0,0,15*dp,line);
             line.setStyle(Paint.Style.FILL);
-            line.setColor(Math.hypot(x,y)<.18 ? 0xff94f4d0 : Color.WHITE);
+            line.setColor(CaptureMath.aligned(x,y) ? 0xff94f4d0 : Color.WHITE);
             canvas.drawCircle(-x*22*dp,y*22*dp,5*dp,line);
             return;
         }
@@ -70,7 +77,7 @@ final class LevelView extends View implements SensorEventListener {
         line.setStrokeWidth(2*dp);
         canvas.drawLine(-68*dp,0,-42*dp,0,line);
         canvas.drawLine(42*dp,0,68*dp,0,line);
-        line.setColor(Math.abs(angle)<1 ? 0xff94f4d0 : Color.WHITE);
+        line.setColor(CaptureMath.aligned(x,y) ? 0xff94f4d0 : Color.WHITE);
         canvas.drawText(Math.round(Math.abs(angle))+"°",0,-18*dp,line);
         canvas.rotate(angle);
         canvas.drawLine(-40*dp,0,40*dp,0,line);

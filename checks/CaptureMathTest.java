@@ -8,6 +8,34 @@ public final class CaptureMathTest {
     }
 
     public static void main(String[] args) {
+        check(CaptureMath.peakDb(0)==-60);
+        check(CaptureMath.peakDb(32767)==0);
+        check(CaptureMath.peakDb(16384)==-6);
+        check(CaptureMath.peakDb(8192)==-12);
+        check(CaptureMath.peakDb(Integer.MAX_VALUE)==0);
+        for (int a=1;a<=32768;a++) check(CaptureMath.peakDb(a)>=CaptureMath.peakDb(a-1));
+        CaptureMath.LevelCue cue=new CaptureMath.LevelCue();
+        check(!cue.update(0,9,0,true)); // Already aligned on open.
+        check(!cue.update(1,9,100,true));
+        check(!cue.update(0,9,200,true));
+        check(!cue.update(0,9,379,true));
+        check(cue.update(0,9,380,true));
+        check(!cue.update(0,9,600,true));
+        check(!cue.update(1,9,640,true));
+        check(!cue.update(0,9,680,true));
+        check(!cue.update(0,9,900,true)); // Cooldown.
+        check(!cue.update(.21f,9,2000,true));
+        check(!cue.update(0,9,2300,true)); // Small wobble cannot rearm.
+        check(!cue.update(.5f,0,2700,true));
+        check(!cue.update(0,0,2900,true));
+        check(cue.update(0,0,3100,true));
+        check(!cue.update(9,1,4200,true));
+        check(!cue.update(9,0,4300,true));
+        check(!cue.update(9,0,4500,false)); // Recording starts.
+        check(!cue.update(9,0,4900,true));
+        check(!cue.update(9,1,5100,true));
+        check(!cue.update(9,0,5300,true));
+        check(cue.update(9,0,5500,true));
         check(CaptureMath.rawFrameMatches(123456789123L,123456789123L));
         check(!CaptureMath.rawFrameMatches(123456789123L,123456789124L));
         check(CaptureMath.rawFrameMatches(null,42L));
