@@ -1,25 +1,27 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.8](downloads/nekoCapture-0.8.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.9](downloads/nekoCapture-0.9.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 ## Install or update
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.8 download uses the same package and signing certificate as the earlier 0.1 through 0.7 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.8.apk`.
+The 0.9 download uses the same package and signing certificate as the earlier 0.1 through 0.8 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.9.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.8.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.9.apk` and compare the SHA-256 digest.
 
 ```text
-dc45b57ab671957be84e3aa6e4d479ec7a24e4cbd7225cd72da9b621d6e9218d
+d7264b4870f1e73021e3476378debb37421b72ff6219b48fb43d5165b60649c8
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.8.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.9.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
+
+Screenshots show the Android 15 emulator. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
@@ -27,19 +29,23 @@ Choose where to save new captures, which mode to open in, video codec, preferred
 
 ## Viewfinder
 
+<a href="screenshots/photo.webp"><img src="screenshots/photo.webp" width="242" alt="The gallery circle sits left of the shutter. Tap the four dots above the camera switch for Settings."></a>
+
+*The gallery circle sits left of the shutter. Tap the four dots above the camera switch for Settings.*
+
 The camera opens in **Full**. It fills the screen by cropping the preview without stretching it. Use **Settings → Preview** to switch to **Fit** and see the entire preview. Your selection is remembered. Changing this view does not crop the saved photo or video. For careful framing use Fit, especially with a 4:3 sensor on a tall phone.
 
 - Tap **Photo** or **Video**, or swipe left for video and right for photo. The big center button captures or records. Hold it in Photo for RAW + JPEG where available.
 - Tap the lightning bolt beside the zoom strip to toggle the torch. Press and slide up to brighten, down to dim. The vertical gauge disappears when released. Start on the button.
-- Tap a **dotted zoom stop** to request an exposed physical camera. The app estimates the stop from lens focal length and sensor width. Other stops can use digital cropping. Pinch to adjust, then release to request the closest suitable rear camera. Hold a stop for local zoom presets.
+- Tap a **zoom stop** to request the nearest available lens. The app estimates the stop from lens focal length and sensor width. Other stops can use digital cropping. Pinch to adjust, then release to request the closest suitable rear camera. Hold a stop for local zoom presets.
 - Select **Auto** in the camera list to return control to Android. Tap the circular arrows for front/rear or hold them for the full list. The upper camera button also opens the list.
-- Tap the MP or video size button for quick choices. The four dots open Settings. Use **Settings → Preview** for Fit or Full.
+- Tap the MP or video size button for quick choices. The four dots beside zoom open Settings. Use **Settings → Preview** for Fit or Full.
 
-## Recent captures
+## Gallery
 
-Tap the circle to the left of the shutter. It shows the newest accessible photo or video frame, or a picture icon if empty. **Older** and **Newer** browse up to 60 recent items. Tap a video for playback controls. **Done** returns to the camera.
+The round button left of the shutter shows the latest accessible nekoCapture photo or video frame. Tap it to launch your preferred gallery. Android can ask which app to use. If no gallery handles this request, the app tries a viewer for the latest exported item with temporary read access, then the system photo collection.
 
-The viewer can find earlier app-folder captures and, on Android 11+, the app's own accessible Gallery exports. Previous custom-folder captures from before 0.7 may be missing. The viewer shows the JPEG for a RAW pair.
+**To see new shots there**, select **Settings → Setup & storage → Gallery** on Android 10+. Existing app-folder files stay private and do not automatically appear in your gallery. Back them up before uninstalling.
 
 ## Verify the lens
 
@@ -50,6 +56,10 @@ Camera2 may expose individual cameras separately or as [physical outputs of a lo
 Changing cameras reopens the preview and resets the torch. Select your camera before recording. During a clip, zoom remains in the current session. A fixed module can only crop digitally, while Auto may choose another lens. Maximum-resolution stills also keep the selected camera.
 
 ## Megapixels
+
+<a href="screenshots/sizes.webp"><img src="screenshots/sizes.webp" width="242" alt="Tap the MP badge to see available sizes. Select All lenses to compare cameras."></a>
+
+*Tap the MP badge to see available sizes. Select All lenses to compare cameras.*
 
 Tap the MP badge for up to four quick resolution choices and aspect ratios. **All sizes** lists exact dimensions. **All lenses** lists the largest reported JPEG on each camera and lets you select it.
 
@@ -84,6 +94,10 @@ The app checks regular [Camera2 target ranges](https://developer.android.com/ref
 
 ## Looks and LUTs
 
+<a href="screenshots/looks.webp"><img src="screenshots/looks.webp" width="242" alt="Select a preset or import a .cube file, adjust the slider and tap Apply."></a>
+
+*Select a preset or import a .cube file, adjust the slider and tap Apply.*
+
 Tap **Looks**, choose Amber, Dusk, Mono or **Import .cube**, set strength and tap **Apply**. Import activates the table and replaces the single Custom slot after validation. Use **Off** to disable it. The selection applies across Photo and Video. The panel previews one frame. Hold that sample to compare it with the original. The live finder stays ungraded.
 
 - **Photos** retain the full original JPEG and any paired RAW. A separate `_LUT.jpg` copy uses trilinear interpolation. Large images are downsampled for the copy to keep processing near or below 16 MP. The copy has limited metadata.
@@ -115,7 +129,12 @@ Video mode filters advertised camera sizes, target frame rates and AVC or HEVC e
 
 ## How the light works
 
-Tap **Flash** in Photo for **Off**, **Auto** where supported, **Flash** for each shot or **Torch** for continuous illumination. Auto lets the phone decide when to fire and how bright. Manual flash uses the same requested step for metering and capture where Android 15+ exposes adjustable single-flash strength. Tap Flash again to change it. A camera with fixed flash brightness has no level slider. Single flash and torch have separate hardware limits. Slide up or down from the lightning bolt to adjust the torch during preview or recording.
+If a short pulse leaves a dark photo, choose **Flash → Flash**, set the level and tap **Apply**. The camera uses steady illumination for that shot. It waits for at least 240 ms and three settled readings on matching preview frames, then requests the same level during exposure. The light switches off on capture completion. Timeouts and thermal limits can cancel the shot.
+
+- **Auto** lets the camera decide whether to use flash, where supported.
+- **Pulse** requests a brief hardware flash. A metering preflash is normal. Pulse and steady lighting use separate device-defined brightness limits.
+- **Torch** stays on between shots. Slide up or down from the bolt to adjust it during preview or recording.
+- **Off** uses ambient light. A fixed-brightness mode has no level slider.
 
 Open **Settings → Camera info** to see the selected camera's reported maximum, zoom range and available controls. Variable brightness requires Android 15+ and support for Camera2 [torch strength](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#FLASH_STRENGTH_LEVEL). Other flash-equipped cameras retain on/off where possible.
 
@@ -161,6 +180,10 @@ gradle assembleDebug
 
 The output is `app/build/outputs/apk/debug/app-debug.apk`. The [Android APK workflow](.github/workflows/android.yml) also builds a debug artifact. Local and CI signing keys may differ from the published download.
 
+### Release checklist
+
+For each update, review every Markdown file, including the issue template. Update the download, version, checksum, changelog and instructions together. Run **Capture Android screens** in Actions on the release branch. Check the captured images, refresh the README and this guide, then verify the links on the default branch. Use an actual flash-equipped phone to test light timing.
+
 ## Device test checklist
 
 Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains unverified. Host checks cover routing, light limits, timers, bitrate, storage estimates, video mode ranking and [LUT parsing and interpolation](checks/CubeTest.java).
@@ -171,8 +194,8 @@ Galaxy S26 Ultra and S26+ are target devices. Physical camera operation remains 
 4. Compare two JPEG sizes, test RAW pairing and try another camera if exposed.
 5. Test Gallery and a chosen folder with JPEG, DNG and MP4. Reopen the app to check the saved destination. Test an unavailable folder and verify local recovery.
 6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
-7. Compare Auto, low manual flash and Torch on a stationary object. Check that switching to HDR disables photo lighting.
-8. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Reopen the app and verify Older and Newer across destinations.
+7. Compare Auto, Flash at low and medium levels, Pulse and Torch on a stationary object. Check that switching to HDR disables photo lighting.
+8. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
 9. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.
 
 [Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.

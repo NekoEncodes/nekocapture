@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9
+
+- Open the phone's gallery from the circular thumbnail. Remove the internal viewer.
+- Hold the selected brightness through photo exposure in Flash mode. Wait for metering and cancel on timeout. Keep hardware Pulse and Auto separate.
+- Put modes and brightness together in a compact panel. Center Looks, simplify zoom labels and move Settings beside zoom.
+- Add exposure timing checks and Android emulator screenshots.
+
 ## 0.8
 
 - Open a GitHub issue draft from Settings → Report a bug. Device and camera details are opt-in. No photos or logs are attached.
