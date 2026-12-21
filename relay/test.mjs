@@ -1,0 +1,40 @@
+import service from './worker/index.js';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new DatabaseSync(':memory:');
+db.exec(readFileSync('drizzle/0000_limits.sql','utf8'));
+const DB={prepare(sql){return {bind(...args){const stmt=db.prepare(sql);return {first:()=>stmt.get(...args),run:()=>stmt.run(...args)}}}}};
+const origin='https://example.org',env={DISCORD_WEBHOOK:'https://discord.com/api/'+'webhooks/123/fake',DB};
+const page=await service.fetch(new Request(origin),env);
+const html=await page.text();
+const cookie=page.headers.get('set-cookie').split(';')[0],nonce=cookie.split('=')[1];
+assert(!html.includes('webhooks/'));assert(html.includes(nonce));
+new Function(html.split('<script nonce="'+nonce+'">')[1].split('</script>')[0]);
+const data={v:'0.14-beta',area:'Video',body:'Hello @everyone <@9999> '+String.fromCharCode(96).repeat(3),setup:'HDR on'};
+let sent=0,ok=true;
+global.fetch=async(url,options)=>{
+ sent++; assert.equal(url,env.DISCORD_WEBHOOK+'?wait=true');
+ const p=JSON.parse(options.body);
+ assert.deepEqual(p.allowed_mentions.parse,[]);
+ assert(!p.content.includes('@'));
+ return new Response('private upstream data',{status:ok?200:400});
+};
+async function send(ip='1',packet=data,override={}){
+ const body=JSON.stringify(packet);
+ const headers={origin,cookie,'x-report':nonce,'cf-connecting-ip':ip,'content-length':String(Buffer.byteLength(body)),'content-type':'application/json',...override};
+ const res=await service.fetch(new Request(origin+'/submit',{method:'POST',headers,body}),env);
+ assert.equal(await res.text(),'');return res.status;
+}
+assert.equal(await send('1',data,{cookie:''}),403);
+assert.equal(await send('1',data,{origin:'https://other.example'}),403);
+assert.equal(await send('1',{...data,body:'X'.repeat(1201)}),400);
+assert.equal(await send('1',data,{'content-length':'99999'}),413);
+assert.equal(sent,0);
+assert.equal(await send(),204);
+ok=false;assert.equal(await send(),502);ok=true;
+assert.equal(await send(),204);assert.equal(await send(),429);
+for(let n=0;n<27;n++)assert.equal(await send('new'+n),204);
+assert.equal(await send('other'),429);
+assert.equal(sent,30);
+console.log('Passed: origin, cookie, limits, validation, disabled mentions, simulated delivery and sanitized errors');

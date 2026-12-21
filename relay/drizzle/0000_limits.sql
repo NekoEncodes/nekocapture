@@ -1,0 +1,1 @@
+CREATE TABLE report_limits (bucket TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires INTEGER NOT NULL);

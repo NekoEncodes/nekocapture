@@ -1581,7 +1581,7 @@ public class CameraActivity extends Activity {
         new android.app.AlertDialog.Builder(this)
             .setTitle("Report a bug")
             .setMessage("Review a Discord report for nekoCapture "+appVersion+
-                    ". Your browser opens a form. Describe the problem there. Only tap Send if you want the Discord channel to receive your report. No photos or logs are attached.")
+                    ". Your browser opens a form. Describe the problem there. People in the channel can read what you send. Leave out private information. No photos or logs are attached.")
             .setView(include)
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Review report",(dialog,which) -> {
