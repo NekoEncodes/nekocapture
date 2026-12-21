@@ -2,7 +2,7 @@
 
 An offline Android camera with adjustable light for close-ups and low-light video.
 
-**[Download the 0.13 APK](https://github.com/NekoEncodes/nekocapture/releases/download/v0.13/nekoCapture-0.13.apk)** · [Guide](GUIDE.md) · [What’s new](CHANGELOG.md) · [Report a bug](https://nekocapture-reports.mildladle128.chatgpt.site/)
+**[Download 0.14 beta](https://github.com/NekoEncodes/nekocapture/releases/download/v0.14-beta/nekoCapture-0.14-beta.apk)** · [0.13 APK](https://github.com/NekoEncodes/nekocapture/releases/download/v0.13/nekoCapture-0.13.apk) · [Guide](GUIDE.md) · [What’s new](CHANGELOG.md) · [Report a bug](https://nekocapture-reports.mildladle128.chatgpt.site/)
 
 Android 9+ · [First release](https://github.com/NekoEncodes/nekocapture/releases/tag/v0.13) · Test build · No ads, tracking or internet permission
 
@@ -21,5 +21,4 @@ Feel a tap when the camera levels out. Turn on the microphone to see [audio leve
 
 Neko tests on a Galaxy S26 Ultra. RAW, light levels, lenses and video modes vary by phone.
 
-
-[0.14 beta](https://github.com/NekoEncodes/nekocapture/raw/refs/heads/preview/discord-reports/downloads/nekoCapture-0.14-beta.apk) installs alongside 0.13 and uses separate app storage. Keep 0.13 installed to preserve its files.
+**Report a bug** opens the Discord report form in 0.14 beta and GitHub Issues in 0.13. The beta installs separately. Keep 0.13 installed to preserve its files.

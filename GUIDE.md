@@ -4,6 +4,10 @@
 
 ## Install or update
 
+**[0.14 beta APK](https://github.com/NekoEncodes/nekocapture/releases/download/v0.14-beta/nekoCapture-0.14-beta.apk)** adds Discord reporting in Settings. Install it alongside 0.13. The two apps have separate settings and app folders. Back up your photos and videos before removing either app.
+
+### 0.13 with GitHub Issues
+
 Download **nekoCapture-0.13.apk** under Assets on the [first release page](https://github.com/NekoEncodes/nekocapture/releases/tag/v0.13). Open it and choose Install or Update. If you already installed 0.13 from this repository, you have the same build. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
 The 0.13 download uses the same package and signing certificate as the earlier 0.1 through 0.12 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.13.apk`.
@@ -205,7 +209,7 @@ adb pull /sdcard/Android/data/com.fastcapnow.app/files/Movies/ ./nekoCapture-vid
 
 Open the [Discord report form](https://nekocapture-reports.mildladle128.chatgpt.site/) in your browser. Anyone with the link can submit a report without an account. The button inside 0.13 still opens GitHub.
 
-[0.14 beta](https://github.com/NekoEncodes/nekocapture/raw/refs/heads/preview/discord-reports/downloads/nekoCapture-0.14-beta.apk) installs alongside 0.13 and uses separate app storage. Keep 0.13 installed to preserve its files.
+[0.14 beta](https://github.com/NekoEncodes/nekocapture/releases/download/v0.14-beta/nekoCapture-0.14-beta.apk) installs alongside 0.13 and uses separate app storage. Keep 0.13 installed to preserve its files.
 
 In the beta, tap **Settings → Report a bug**. Leave the checkbox off unless you want to include the device and camera settings shown. Tap **Review report** to open the form. Choose a category, explain what happened and tap **Send to Discord**. You can remove settings before sending. No photos or logs are attached.
 
