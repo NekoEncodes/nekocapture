@@ -4,7 +4,7 @@ about: Tell us what went wrong in nekoCapture.
 title: "[Bug] "
 ---
 
-<!-- This issue will be public. Remove private details from text and screenshots. -->
+<!-- This issue will be public. To send a report to the Discord channel instead, use https://nekocapture-reports.mildladle128.chatgpt.site/ . Remove private details from text and screenshots. -->
 
 ## What happened?
 

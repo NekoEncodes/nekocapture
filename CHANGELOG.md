@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14 beta · Discord reports
+
+- Fixed the relay’s HTTP 503 error and verified one live test report with Discord.
+- Added a [public reporting form](https://nekocapture-reports.mildladle128.chatgpt.site/) with spam limits and disabled mentions. The beta opens it in the browser with optional device details. The camera keeps working offline.
+- [0.14 beta](https://github.com/NekoEncodes/nekocapture/raw/refs/heads/preview/discord-reports/downloads/nekoCapture-0.14-beta.apk) installs alongside 0.13 and uses separate app storage. Keep 0.13 installed to preserve its files.
+
 ## 0.13
 
 [First GitHub release](https://github.com/NekoEncodes/nekocapture/releases/tag/v0.13) · The signed APK matches the original 0.13 download.

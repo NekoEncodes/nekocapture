@@ -1,6 +1,6 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.13](https://github.com/NekoEncodes/nekocapture/releases/download/v0.13/nekoCapture-0.13.apk) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.13](https://github.com/NekoEncodes/nekocapture/releases/download/v0.13/nekoCapture-0.13.apk) · [Report a bug](https://nekocapture-reports.mildladle128.chatgpt.site/)
 
 ## Install or update
 
@@ -203,9 +203,15 @@ adb pull /sdcard/Android/data/com.fastcapnow.app/files/Movies/ ./nekoCapture-vid
 
 ## Report a bug
 
-Choose **Settings → Report a bug**. The draft includes the app version. Optionally check the box to include the displayed phone model, Android version, mode, size, lens and HDR status, plus video frame rate and codec if applicable. Tap **Open GitHub** to pass the draft to an external app. No pictures or logs are attached. Sign in to GitHub if needed, add your steps and check the draft before submitting. Posted issues are public.
+Open the [Discord report form](https://nekocapture-reports.mildladle128.chatgpt.site/) in your browser. Anyone with the link can submit a report without an account. The button inside 0.13 still opens GitHub.
 
-If the camera cannot start, use the [web form](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md).
+[0.14 beta](https://github.com/NekoEncodes/nekocapture/raw/refs/heads/preview/discord-reports/downloads/nekoCapture-0.14-beta.apk) installs alongside 0.13 and uses separate app storage. Keep 0.13 installed to preserve its files.
+
+In the beta, tap **Settings → Report a bug**. Leave the checkbox off unless you want to include the device and camera settings shown. Tap **Review report** to open the form. Choose a category, explain what happened and tap **Send to Discord**. You can remove settings before sending. No photos or logs are attached.
+
+People in the Discord channel can read your report. Leave out private details. The form allows 1,200 characters and limits submissions to three per IP address (or browser session if the address is unavailable) and 30 total per ten-minute window. If you hit the limit, save your draft and try later.
+
+<img src="screenshots/report.webp" width="280" alt="Optional settings in the 0.14 beta report dialog on Android 15">
 
 ## Build and check
 
@@ -244,4 +250,4 @@ Host checks cover routing, light limits, timers, bitrate, storage estimates, vid
 8. Open Looks, compare Dusk and Mono, drag strength to both ends, and hold the preview to see the original. Check Cancel and Apply. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
 9. Start at 1080p 60. Select 4K 60 and check for an exact match or an explicit choice. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.
 
-[Report issues](https://github.com/NekoEncodes/nekocapture/issues) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.
+[Report issues](https://nekocapture-reports.mildladle128.chatgpt.site/) with the model, Android version, camera ID, selected size, frame rate and steps to reproduce.
