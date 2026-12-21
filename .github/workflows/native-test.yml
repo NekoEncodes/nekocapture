@@ -1,0 +1,151 @@
+name: Exercise report dialog with simulated delivery
+on:
+  workflow_dispatch:
+  push:
+    branches: ['checks/native-dialog']
+    paths: ['.github/workflows/native-test.yml']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    strategy:
+      fail-fast: false
+      matrix:
+        camera: [virtualscene]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: |
+          set -eu
+          mkdir -p build/checks
+          javac -d build/checks app/src/main/java/com/fastcapnow/app/{CaptureMath,PlaneCopy,Cube,BugReport}.java checks/*.java
+          for name in BugReportTest CaptureMathTest CubeTest; do java -cp build/checks com.fastcapnow.app.$name; done
+          if grep -R 'discord.com/api/webhooks' app/src/main; then exit 1; fi
+          # Isolated UI test build. Send only an invalid, empty JSON object.
+          # The real relay must reject it before Discord. Simulate a 204 for the UI on retry.
+          sed -i 's/code = BugReport.send(payload);/code = BugReport.send("{}"); if (code == 400 \&\& message.equalsIgnoreCase("simulate_success")) code = 204;/' app/src/main/java/com/fastcapnow/app/CameraActivity.java
+          grep -F 'BugReport.send("{}")' app/src/main/java/com/fastcapnow/app/CameraActivity.java
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk nekoCapture-0.15-beta.apk
+      - name: Launch Android and capture the UI
+        run: |
+          set -eu
+          mkdir -p screens
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" > /tmp/sdk-log
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n neko -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          if [[ ! -f "$ANDROID_AVD_HOME/neko.ini" ]]; then
+            ini=$(find "$HOME" -name neko.ini -print -quit)
+            test -n "$ini"
+            export ANDROID_AVD_HOME="$(dirname "$ini")"
+          fi
+          cat "$ANDROID_AVD_HOME/neko.ini"
+          emulator -list-avds
+          emulator -avd neko -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -camera-back ${{ matrix.camera }} -no-boot-anim > /tmp/emulator-log 2>&1 &
+          pid=$!
+          sleep 8
+          kill -0 "$pid" || { tail -60 /tmp/emulator-log; exit 1; }
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator-log; exit 1; }
+          adb shell wm size 720x1560
+          adb shell wm density 300
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          apk=nekoCapture-0.15-beta.apk
+          adb install -g "$apk"
+          adb shell am start -W -n com.fastcapnow.app.inappbeta/com.fastcapnow.app.CameraActivity
+          sleep 6
+          python3 - <<'PY'
+          import subprocess as sp, time, re, xml.etree.ElementTree as ET
+          def adb(*args):
+              return sp.check_output(['adb',*map(str,args)],timeout=50)
+          def shot(name):
+              time.sleep(2)
+              open('screens/'+name+'.png','wb').write(adb('exec-out','screencap','-p'))
+          def tap(pattern):
+              for _ in range(5):
+                  adb('shell','uiautomator','dump','/sdcard/window.xml')
+                  tree=ET.fromstring(adb('exec-out','cat','/sdcard/window.xml'))
+                  names=[]
+                  overlay=False
+                  for e in tree.iter('node'):
+                      if e.get('text','').strip().lower() in ['got it','wait','ok, got it','got it!']:
+                          x,y,r,b=map(int,re.findall(r'\d+',e.get('bounds')))
+                          adb('shell','input','tap',(x+r)//2,(y+b)//2)
+                          overlay=True
+                          time.sleep(2)
+                          break
+                  if overlay: continue
+                  for e in tree.iter('node'):
+                      label=e.get('text','')+' '+e.get('content-desc','')
+                      names.append(label)
+                      if re.search(pattern,label.strip(),re.I) and e.get('enabled')=='true':
+                          x,y,r,b=map(int,re.findall(r'\d+',e.get('bounds')))
+                          adb('shell','input','tap',(x+r)//2,(y+b)//2)
+                          time.sleep(2)
+                          return True
+                  print(pattern,names)
+                  time.sleep(2)
+              return False
+          def back():
+              adb('shell','input','keyevent',4)
+              time.sleep(1)
+          def touch(x,y):
+              adb('shell','input','tap',x,y)
+              time.sleep(2)
+          def ensure():
+              adb('shell','am','start','-W','-n','com.fastcapnow.app.inappbeta/com.fastcapnow.app.CameraActivity')
+              time.sleep(3)
+          sound=tap('Record microphone audio')
+          if tap('^apply$' if sound else 'keep current|apply'):
+              time.sleep(4)
+              touch(360,1350)
+              time.sleep(5)
+              shot('photo')
+              assert tap('^Settings$')
+              adb('shell','input','swipe',360,1110,360,400,450)
+              time.sleep(1)
+              shot('settings')
+              assert tap('Report a bug')
+              shot('report')
+              assert tap('What happened')
+              adb('shell','input','text','trial_report')
+              back()
+              assert tap('Send report')
+              assert tap('Couldn.*400')
+              shot('retry')
+              assert tap('trial_report')
+              adb('shell','input','keyevent','KEYCODE_MOVE_END')
+              adb('shell','input','keyevent',*(['67']*16))
+              adb('shell','input','text','simulate_success')
+              back()
+              assert tap('Send report')
+              assert tap('^Settings')
+              shot('returned')
+          else:
+              raise AssertionError('Setup failed')
+          PY
+      - if: always()
+        run: adb logcat -d -s AndroidRuntime:E NekoRaw:W DngCreator:V DngCreator_JNI:V | tail -80 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dialog-check-${{ matrix.camera }}
+          path: screens/*.png
+          retention-days: 2
