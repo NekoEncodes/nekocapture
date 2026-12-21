@@ -201,8 +201,8 @@ The [manifest](app/src/main/AndroidManifest.xml) declares camera and optional mi
 The app stages captures locally. Exports can temporarily require space for two copies. The free-space display and time estimate refer to local storage. The app checks exported length before deleting its staging copy. If export fails, look for the original in the app folder. Wait for the save result before removing an external drive. Copy app files using an authorized ADB connection.
 
 ```sh
-adb pull /sdcard/Android/data/com.fastcapnow.app/files/Pictures/ ./nekoCapture-photos/
-adb pull /sdcard/Android/data/com.fastcapnow.app/files/Movies/ ./nekoCapture-videos/
+adb pull /sdcard/Android/data/com.fastcapnow.app.discordpreview/files/Pictures/ ./nekoCapture-photos/
+adb pull /sdcard/Android/data/com.fastcapnow.app.discordpreview/files/Movies/ ./nekoCapture-videos/
 ```
 
 ## Report a bug
@@ -218,6 +218,8 @@ People in the Discord channel can read your report. Leave out private details. T
 <img src="screenshots/report.webp" width="280" alt="Optional settings in the 0.14 beta report dialog on Android 15">
 
 ## Build and check
+
+The beta APK contains only the public form URL. Configure the relay with the encrypted server secret `DISCORD_WEBHOOK` and a D1 binding named `DB`. Apply the migration under `relay/drizzle`. Never put the secret in Android resources, Gradle or source control. Use Node 24 in `relay` and run `node test.mjs` to exercise simulated delivery and rate limits.
 
 Use JDK 17, Android SDK 35 and Gradle 8.11.1. From the repository root run
 

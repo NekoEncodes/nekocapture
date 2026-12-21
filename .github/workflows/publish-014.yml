@@ -1,0 +1,41 @@
+name: Publish nekoCapture 0.14 beta
+on:
+  push:
+    branches: ['publish/neko-0.14-beta']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'NekoEncodes/nekocapture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish and verify the tested beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=nekoCapture-0.14-beta.apk
+          checksum=fae3d35d31625a28a59502179d4061de96fdf076748ecda45fc66b3d1032001b
+          echo "$checksum  downloads/$file" | sha256sum -c -
+          unzip -tq "downloads/$file"
+          gh release view v0.13 --json tagName
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          **Android 9+ · Separate test installation**
+
+          In 0.14 beta, **Settings → Report a bug** opens a browser form. Review the optional device details and tap **Send to Discord**. No GitHub account is needed. No photos or logs are attached.
+
+          The 0.13 APK still opens GitHub Issues. You can also use the [Discord form](https://nekocapture-reports.mildladle128.chatgpt.site/) directly with any version. The relay's HTTP 503 error was fixed and live delivery verified.
+
+          Download **nekoCapture-0.14-beta.apk** under Assets. This beta uses a separate package and signing key. Keep 0.13 installed to preserve its app files. The camera still has no internet permission.
+
+          [Guide](https://github.com/NekoEncodes/nekocapture/blob/v0.14-beta/GUIDE.md) · [Changelog](https://github.com/NekoEncodes/nekocapture/blob/v0.14-beta/CHANGELOG.md)
+          NOTES
+          printf '\nSHA-256 `%s`\n' "$checksum" >> "$RUNNER_TEMP/notes.md"
+          gh release create v0.14-beta "downloads/$file" --target "$GITHUB_SHA" --prerelease --title 'nekoCapture 0.14 beta · Discord reports' --notes-file "$RUNNER_TEMP/notes.md"
+          gh release download v0.14-beta --pattern "$file" --dir "$RUNNER_TEMP"
+          echo "$checksum  $RUNNER_TEMP/$file" | sha256sum -c -
+          gh release view v0.14-beta --json url,tagName,isDraft,isPrerelease

@@ -14,6 +14,7 @@ new Function(html.split('<script nonce="'+nonce+'">')[1].split('</script>')[0]);
 const data={v:'0.14-beta',area:'Video',body:'Hello @everyone <@9999> '+String.fromCharCode(96).repeat(3),setup:'HDR on'};
 let sent=0,ok=true;
 global.fetch=async(url,options)=>{
+ assert.equal(options.redirect,'manual');
  sent++; assert.equal(url,env.DISCORD_WEBHOOK+'?wait=true');
  const p=JSON.parse(options.body);
  assert.deepEqual(p.allowed_mentions.parse,[]);

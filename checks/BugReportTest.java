@@ -1,22 +1,26 @@
 package com.fastcapnow.app;
 
-import java.net.URI;
-import java.net.URLDecoder;
+import java.util.*;
+import java.io.IOException;
 
 public final class BugReportTest {
     public static void main(String[] args) throws Exception {
-        String version="0.14-beta", optional="SM-Example & Android 17\nPhoto · Main + 1× #test?size=12";
-        for (String details:new String[]{"",optional}) {
-            URI uri=URI.create(BugReport.link(version,details));
-            if (!"https".equals(uri.getScheme()) || !"nekocapture-reports.mildladle128.chatgpt.site".equals(uri.getHost()) ||
-                    !"/".equals(uri.getPath()) || uri.getRawQuery()!=null)
-                throw new AssertionError("Wrong destination");
-            String[] values=uri.getRawFragment().split("&");
-            if (!values[0].equals("v="+version) || values.length!=(details.isEmpty()?1:2))
-                throw new AssertionError("Unexpected fields");
-            if (!details.isEmpty() && !URLDecoder.decode(values[1],"UTF-8").equals("setup="+details))
-                throw new AssertionError("Failed optional details round trip");
+        String nonce="1234567890abcdef1234567890abcdef";
+        String reporter="abcdef1234567890abcdef1234567890";
+        String cookie="__Host-neko="+nonce;
+        String client="__Host-reporter="+reporter;
+        String token=BugReport.session(Collections.singletonMap("set-cookie",Arrays.asList(
+                cookie+"; Secure", "other=ignored",client+"; HttpOnly")));
+        if (!nonce.equals(token) || !BugReport.cookies(token).equals(cookie+"; "+client))
+            throw new AssertionError("Unexpected session");
+        for (String bad : new String[]{"",cookie+"extra","prefix"+cookie,"__Host-neko=invalid"}) {
+            try {
+                BugReport.session(Collections.singletonMap("SET-COOKIE",Collections.singletonList(bad)));
+                throw new AssertionError("Accepted invalid session");
+            } catch (IOException expected) {}
         }
-        System.out.println("Report privacy and encoding checks passed");
+        for (int status : new int[]{0,200,201,204,301,400,403,429,502,503})
+            if ((status==204)!=(BugReport.error(status)==null)) throw new AssertionError(status);
+        System.out.println("Report session and delivery checks passed");
     }
 }

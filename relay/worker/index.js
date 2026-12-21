@@ -43,7 +43,7 @@ el('report').onsubmit=async e=>{
  try{
   const response=await fetch('/submit',{method:'POST',headers:{'Content-Type':'application/json','X-Report':'NONCE'},body:JSON.stringify({v,setup,area:el('area').value,body:el('body').value.trim()})});
   if(response.status===204){el('report').hidden=true;el('message').textContent='Sent to Discord. Thank you for helping improve nekoCapture.';return}
-  el('message').textContent=response.status===429?'Too many reports. Please wait a few minutes.':response.status===403?'This form expired. Copy your message and reopen the form.':'Delivery failed. Your draft is still here.';
+  el('message').textContent=response.status===429?(response.headers.has('X-Report-Error')?'Discord is busy. Please try later. '+response.headers.get('X-Report-Error'):'Report limit reached. Try again in ten minutes.'):response.status===403?'This form expired. Copy your message and reopen the form.':'Delivery failed ('+(response.headers.get('X-Report-Error')||response.status)+'). Your draft is still here.';
  }catch{el('message').textContent='Delivery unconfirmed. Check your connection.'}
  el('send').disabled=false;
 };
@@ -60,14 +60,17 @@ async function limit(db, key, max) {
 
 async function handle(request,env) {
  const url=new URL(request.url);
+ const client=(request.headers.get('Cookie')||'').match(/(?:^|; *)__Host-reporter=([0-9a-f]{32})(?:;|$)/)?.[1];
  if(request.method==='GET'&&url.pathname==='/'){
    const nonce=crypto.randomUUID().replaceAll('-','');
-   return new Response(html.replaceAll('NONCE',nonce),{headers:{
+   const page=new Response(html.replaceAll('NONCE',nonce),{headers:{
      'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
      'X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(), microphone=(), geolocation=()',
      'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; connect-src 'self'; form-action 'none'; base-uri 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'",
      'Set-Cookie':'__Host-neko='+nonce+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=1800'
    }});
+   if(!client)page.headers.append('Set-Cookie','__Host-reporter='+crypto.randomUUID().replaceAll('-','')+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=1800');
+   return page;
  }
  if(request.method!=='POST'||url.pathname!=='/submit')return reply(404);
  const nonce=request.headers.get('X-Report');
@@ -84,7 +87,7 @@ async function handle(request,env) {
    typeof setup!=='string'||setup.length>280||typeof body!=='string'||body.trim().length<8||body.length>1200)return reply(400);
  const hook=env.DISCORD_WEBHOOK;
  if(!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(hook||''))return reply(503);
- const ip=request.headers.get('cf-connecting-ip')||'unknown';
+ const ip=request.headers.get('cf-connecting-ip')||(client?'session-'+client:'unknown');
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hook+'|'+Math.floor(Date.now()/600000)+'|'+ip));
  const key=Array.from(new Uint8Array(hash).slice(0,12)).join('.');
  await env.DB.prepare('DELETE FROM report_limits WHERE expires<=?').bind(Math.floor(Date.now()/600000)).run();
@@ -92,7 +95,12 @@ async function handle(request,env) {
  const clean=s=>s.replace(/[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replaceAll('@','＠').replaceAll(String.fromCharCode(96),'ʼ');
  const fence=String.fromCharCode(96).repeat(3);
  const content='**nekoCapture · '+area+' report**'+(v?' · v'+v:'')+'\n'+fence+'\n'+clean(body.trim())+(setup?'\n\nSettings\n'+clean(setup):'')+'\n'+fence;
- const res=await fetch(hook+'?wait=true',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(9000),body:JSON.stringify({content,allowed_mentions:{parse:[]},flags:4})});
- return reply(res.ok?204:res.status===429?429:502);
+ const res=await fetch(hook+'?wait=true',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json','User-Agent':'DiscordBot (https://github.com/NekoEncodes/nekocapture, 0.14)'},body:JSON.stringify({content,allowed_mentions:{parse:[]},flags:4})});
+ if(res.ok)return reply(204);
+ let code=0;
+ try {const result=await res.json();if(Number.isInteger(result.code))code=result.code}catch{}
+ const reason='D'+res.status+'-'+code;
+ console.error('Discord rejected report',reason);
+ return new Response(null,{status:res.status===429?429:502,headers:{'X-Report-Error':reason,'Cache-Control':'no-store'}});
 }
-export default {async fetch(request,env){try{return await handle(request,env)}catch{return reply(503)}}};
+export default {async fetch(request,env){try{return await handle(request,env)}catch{console.error('Report relay failed');return reply(503)}}};

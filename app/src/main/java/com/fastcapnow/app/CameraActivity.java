@@ -1574,28 +1574,128 @@ public class CameraActivity extends Activity {
                 "Photo · "+selectedSize;
         String details=Build.MODEL+" · Android "+Build.VERSION.RELEASE+"\n"+
                 mode+" · "+cameraLabel(selectedId)+" · HDR "+((video?hdr:photoHdr)?"on":"off");
-        CheckBox include=new CheckBox(this);
-        include.setText("Include device and camera settings\n"+details);
-        include.setPadding(dp(8),dp(10),dp(12),dp(10));
-        include.setChecked(false);
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("Report a bug")
-            .setMessage("Review a Discord report for nekoCapture "+appVersion+
-                    ". Your browser opens a form. Describe the problem there. People in the channel can read what you send. Leave out private information. No photos or logs are attached.")
-            .setView(include)
-            .setNegativeButton("Cancel",null)
-            .setPositiveButton("Review report",(dialog,which) -> {
-                String url=BugReport.link(appVersion,include.isChecked()?details:"");
-                try {
-                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));
-                } catch (android.content.ActivityNotFoundException | SecurityException missing) {
-                    new android.app.AlertDialog.Builder(this).setTitle("No browser available")
-                        .setMessage(BugReport.FORM)
-                        .setPositiveButton("Copy link",(d,i) -> getSystemService(android.content.ClipboardManager.class)
-                            .setPrimaryClip(android.content.ClipData.newPlainText("nekoCapture report",BugReport.FORM)))
-                        .setNegativeButton("Close",null).show();
-                }
-            }).show();
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20),dp(20),dp(20),dp(18));
+        scroll.addView(panel);
+        TextView title = label(21);
+        title.setText("Report a bug");
+        title.setGravity(Gravity.START);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(title);
+        TextView note = new TextView(this);
+        note.setText("Shared with our Discord channel. Leave out private details.");
+        note.setTextSize(14);
+        note.setTextColor(0xffbccacc);
+        note.setPadding(0,dp(6),0,dp(12));
+        panel.addView(note);
+        Spinner area = new Spinner(this);
+        area.setContentDescription("Category");
+        area.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"Photo","Video","Light","Looks","Saving files","Other"}));
+        area.setSelection(video ? 1 : 0);
+        panel.addView(area,-1,dp(48));
+        EditText body = new EditText(this);
+        body.setHint("What happened?");
+        body.setGravity(Gravity.TOP|Gravity.START);
+        body.setTextSize(16);
+        body.setTextColor(Color.WHITE);
+        body.setHintTextColor(0xffa4b4b9);
+        body.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        body.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1200)});
+        body.setMinLines(3);
+        body.setMaxLines(6);
+        body.setPadding(dp(14),dp(12),dp(14),dp(12));
+        GradientDrawable field = new GradientDrawable();
+        field.setCornerRadius(dp(15));
+        field.setColor(0xff0c1216);
+        field.setStroke(dp(1),0xff39484d);
+        body.setBackground(field);
+        panel.addView(body,-1,-2);
+        CheckBox include = new CheckBox(this);
+        include.setText("Include device & camera settings");
+        include.setTextSize(14);
+        include.setMinHeight(dp(48));
+        include.setButtonTintList(android.content.res.ColorStateList.valueOf(FinderArt.MINT));
+        panel.addView(include);
+        TextView preview = new TextView(this);
+        preview.setText(details);
+        preview.setTextColor(0xffb5cbcb);
+        preview.setVisibility(View.GONE);
+        include.setOnCheckedChangeListener((v,checked) -> preview.setVisibility(checked ? View.VISIBLE : View.GONE));
+        panel.addView(preview);
+        TextView feedback = new TextView(this);
+        feedback.setTextColor(0xffffbeaa);
+        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        panel.addView(feedback);
+        LinearLayout buttons = row();
+        Button cancel = key("Cancel","Cancel",v -> dialog.dismiss());
+        Button send = key("Send","Send report",null);
+        send.setBackground(pill(FinderArt.MINT));
+        send.setTextColor(0xff0b2721);
+        weighted(buttons,cancel,48);
+        buttons.addView(new Space(this),dp(10),1);
+        weighted(buttons,send,48);
+        panel.addView(buttons);
+        send.setOnClickListener(v -> {
+            String message = body.getText().toString().trim();
+            if (message.length()<8) {
+                feedback.setText("Please enter at least 8 characters.");
+                body.requestFocus();
+                return;
+            }
+            final String payload;
+            try {
+                payload = new org.json.JSONObject().put("v",appVersion)
+                        .put("area",area.getSelectedItem().toString()).put("body",message)
+                        .put("setup",include.isChecked()?details:"").toString();
+            } catch (org.json.JSONException invalid) {
+                feedback.setText("Couldn’t prepare this report.");
+                return;
+            }
+            feedback.setText("");
+            getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .hideSoftInputFromWindow(body.getWindowToken(),0);
+            View[] controls = {area,body,include,cancel,send};
+            for (View control:controls) control.setEnabled(false);
+            dialog.setCancelable(false);
+            send.setText("Sending…");
+            new Thread(() -> {
+                int code;
+                try { code = BugReport.send(payload); }
+                catch (java.io.IOException | RuntimeException unavailable) { code = 0; }
+                String error = BugReport.error(code);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                    if (error==null) {
+                        dialog.dismiss();
+                        Toast.makeText(this,"Report sent. Thanks!",Toast.LENGTH_SHORT).show();
+                    } else {
+                        dialog.setCancelable(true);
+                        for (View control:controls) control.setEnabled(true);
+                        send.setText("Retry");
+                        feedback.setText(error);
+                    }
+                });
+            },"neko-report").start();
+        });
+        dialog.setContentView(scroll);
+        dialog.setCanceledOnTouchOutside(false);
+        Window window = dialog.getWindow();
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(0xff151d22);
+        surface.setCornerRadius(dp(26));
+        window.setBackgroundDrawable(surface);
+        window.setDimAmount(.46f);
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE |
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.show();
+        window.setLayout(Math.min(dp(440),frame.getWidth()-dp(28)),-2);
     }
 
     private void showSettings() {
