@@ -1,9 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="true"/>
-    <application android:icon="@drawable/neko" android:label="nekoCapture Beta" android:allowBackup="false"
+    <application android:usesCleartextTraffic="false" android:icon="@drawable/neko" android:label="nekoCapture 0.15 β" android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name="com.fastcapnow.app.CameraActivity" android:screenOrientation="portrait" android:exported="true">
             <intent-filter>

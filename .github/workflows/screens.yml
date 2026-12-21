@@ -2,8 +2,8 @@ name: Capture Android screens
 on:
   workflow_dispatch:
   push:
-    branches: ['release/nekocapture-*', 'preview/discord-reports']
-    paths: ['downloads/*.apk', '.github/workflows/screens.yml']
+    branches: ['preview/in-app-reports']
+    paths: ['app/**', '.github/workflows/screens.yml']
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: |
+          set -eu
+          mkdir -p build/checks
+          javac -d build/checks app/src/main/java/com/fastcapnow/app/{CaptureMath,PlaneCopy,Cube,BugReport}.java checks/*.java
+          for name in BugReportTest CaptureMathTest CubeTest; do java -cp build/checks com.fastcapnow.app.$name; done
+          if grep -R 'discord.com/api/webhooks' app/src/main; then exit 1; fi
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk nekoCapture-0.15-beta.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify nekoCapture-0.15-beta.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-beta
+          path: nekoCapture-0.15-beta.apk
       - name: Launch Android and capture the UI
         run: |
           set -eu
@@ -48,9 +68,9 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell am force-stop com.google.android.apps.nexuslauncher
-          apk=downloads/nekoCapture-0.14-beta.apk
+          apk=nekoCapture-0.15-beta.apk
           adb install -g "$apk"
-          adb shell am start -W -n com.fastcapnow.app.discordpreview/com.fastcapnow.app.CameraActivity
+          adb shell am start -W -n com.fastcapnow.app.inappbeta/com.fastcapnow.app.CameraActivity
           sleep 6
           python3 - <<'PY'
           import subprocess as sp, time, re, xml.etree.ElementTree as ET
@@ -91,7 +111,7 @@ jobs:
               adb('shell','input','tap',x,y)
               time.sleep(2)
           def ensure():
-              adb('shell','am','start','-W','-n','com.fastcapnow.app.discordpreview/com.fastcapnow.app.CameraActivity')
+              adb('shell','am','start','-W','-n','com.fastcapnow.app.inappbeta/com.fastcapnow.app.CameraActivity')
               time.sleep(3)
           sound=tap('Record microphone audio')
           if tap('^apply$' if sound else 'keep current|apply'):
@@ -105,6 +125,13 @@ jobs:
               shot('settings')
               assert tap('Report a bug')
               shot('report')
+              assert tap('Include device')
+              shot('details')
+              assert tap('Send report')
+              assert tap('at least 8 characters')
+              back()
+              assert tap('^Cancel')
+              assert tap('^Settings')
           else:
               shot('startup')
           PY

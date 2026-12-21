@@ -1,7 +1,7 @@
 name: Check Discord preview
 on:
   push:
-    branches: ['preview/discord-reports']
+    branches: ['preview/in-app-reports']
 permissions:
   contents: read
 jobs:
@@ -19,4 +19,4 @@ jobs:
           mkdir -p build/checks
           javac -d build/checks app/src/main/java/com/fastcapnow/app/{CaptureMath,PlaneCopy,Cube,BugReport}.java checks/*.java
           for name in BugReportTest CaptureMathTest CubeTest; do java -cp build/checks com.fastcapnow.app.$name; done
-          ! grep -R -e 'discord.com/api/webhooks' -e 'android.permission.INTERNET' app/src/main
+          ! grep -R -e 'discord.com/api/webhooks' app/src/main
