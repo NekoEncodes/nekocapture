@@ -209,7 +209,9 @@ Open the [Discord report form](https://nekocapture-reports.mildladle128.chatgpt.
 
 In the beta, tap **Settings → Report a bug**. Leave the checkbox off unless you want to include the device and camera settings shown. Tap **Review report** to open the form. Choose a category, explain what happened and tap **Send to Discord**. You can remove settings before sending. No photos or logs are attached.
 
-People in the Discord channel can read your report. Leave out private details. The form allows 1,200 characters and limits submissions to three per IP address and 30 total per ten-minute window. If you hit the limit, save your draft and try later.
+People in the Discord channel can read your report. Leave out private details. The form allows 1,200 characters and limits submissions to three per IP address (or browser session if the address is unavailable) and 30 total per ten-minute window. If you hit the limit, save your draft and try later.
+
+<img src="screenshots/report.webp" width="280" alt="Optional settings in the 0.14 beta report dialog on Android 15">
 
 ## Build and check
 
