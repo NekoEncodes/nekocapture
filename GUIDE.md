@@ -1,27 +1,27 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.12](downloads/nekoCapture-0.12.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.13](downloads/nekoCapture-0.13.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 ## Install or update
 
 Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
-The 0.12 download uses the same package and signing certificate as the earlier 0.1 through 0.11 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.12.apk`.
+The 0.13 download uses the same package and signing certificate as the earlier 0.1 through 0.12 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.13.apk`.
 
 <details>
 <summary>Verify the download</summary>
 
-Run `sha256sum nekoCapture-0.12.apk` and compare the SHA-256 digest.
+Run `sha256sum nekoCapture-0.13.apk` and compare the SHA-256 digest.
 
 ```text
-7fe9ee0a140964aba35e59d79707ac7d64c92516980419bdf9aae2f8a3bd77f1
+866e7c9ace20ae1cc7362b7ebb0505a2aed5dc5e6f941adbe9ca77752118a274
 ```
 
-Run `apksigner verify --print-certs nekoCapture-0.12.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
+Run `apksigner verify --print-certs nekoCapture-0.13.apk` with Android SDK Build Tools. The signing certificate SHA-256 digest is `a17afada50a7b3789a2fed7d635ee5012150fa1017ed8bbe412976411d4bbe6f`.
 
 </details>
 
-Screenshots show the Android 15 emulator. The successful RAW example is from 0.11. The other screens show 0.12. Your phone may offer more lenses, flash controls and resolutions.
+Screenshots show the Android 15 emulator. The successful RAW example is from 0.11. The viewfinder and video screens show 0.13. The remaining screens show 0.12. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
@@ -40,6 +40,25 @@ The camera opens in **Full**. It fills the screen by cropping the preview withou
 - Tap a **zoom stop** to request the nearest available lens. The app estimates the stop from lens focal length and sensor width. Other stops can use digital cropping. Pinch to adjust, then release to request the closest suitable rear camera. Hold a stop for local zoom presets.
 - Select **Auto** in the camera list to return control to Android. Tap the circular arrows for front/rear or hold them for the full list. The upper camera button also opens the list.
 - Tap the MP or video size button for quick choices. The four dots beside zoom open Settings. Use **Settings → Preview** for Fit or Full.
+
+## Level vibration
+
+With **Settings → Level** on, tilt the phone until the line turns mint and hold it steady for a moment. You’ll feel one light tap. For overhead shots, center the bubble. Move away from level to reset the cue. It stays quiet during a countdown, shutter capture or recording.
+
+**Vibrate when level** is on by default. Turn it off to keep just the visual guide. If you don’t feel a tap, check the phone’s touch vibration settings.
+
+## Microphone meter
+
+<p align="center">
+<a href="screenshots/video.webp"><img src="screenshots/video.webp" width="36%" alt="Video preview with Mic on before recording"></a>
+<a href="screenshots/mic.webp"><img src="screenshots/mic.webp" width="36%" alt="MIC bar and peak reading below the recording timer"></a>
+</p>
+
+*Before recording, look for Mic on. During recording, the meter appears below the timer. This emulator had a silent input.*
+
+In **Video**, open **Settings → Microphone**, grant access and start recording. The MIC bar shows the peak of the mono audio signal about ten times a second. The white marker briefly holds recent peaks. Amber means the sound is getting loud. Red means it’s close to the recording limit. Move farther from the source if it stays red.
+
+The scale runs from −60 to 0 dBFS. It estimates digital signal strength. The meter appears only during recording when the recorder reports levels. Turn off **Settings → Mic meter** to hide it while keeping sound. Turn off **Microphone** for silent clips. Neither overlay appears in saved media.
 
 ## Gallery
 
@@ -217,10 +236,10 @@ Host checks cover routing, light limits, timers, bitrate, storage estimates, vid
 
 1. Toggle Full/Fit and compare framing against a saved image. Check the Photo/Video swipe and ensure a pinch does not change modes. Check Camera info. Select a 30-second light timeout and try the lowest level on a stationary object.
 2. Record a short silent video. Zoom both ways and change brightness by one step. Check playback, orientation, timer and saved size.
-3. Check timeout during recording, then stop. Confirm the light is off after leaving the app. Test microphone denial and a separate opt-in clip.
+3. Check timeout during recording, then stop. Confirm the light is off after leaving the app. Test microphone denial and a separate opt-in clip. Speak softly and loudly, check the peak marker, hide the meter and verify playback still has sound.
 4. Compare the 12M, 50M and 200M options with Last photo where available. Check the missing-size explanation on a limited camera. Hold at 1× and verify the matching JPEG and DNG open correctly. Compare the 1× lens with Auto. Test a JPEG-only mode, the Try button where available, and a normal tap after a rejected pair.
 5. Test Gallery and a chosen folder with JPEG, DNG and MP4. Reopen the app to check the saved destination. Test an unavailable folder and verify local recovery.
-6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. If a configuration fails, tap the status message to retry.
+6. Compare a 30 fps clip and a supported 60 fps clip, verify playback and orientation, and check the level in portrait, landscape and overhead. Confirm a single tap after settling, no repeats while still and no vibration during recording. If a configuration fails, tap the status message to retry.
 7. Compare Auto, Flash at low and medium levels, Pulse and Torch on a stationary object. Check that switching to HDR disables photo lighting.
 8. Open Looks, compare Dusk and Mono, drag strength to both ends, and hold the preview to see the original. Check Cancel and Apply. Apply Mono, take a photo, and check the gallery circle, graded copy and original. Import a valid cube and a malformed file. Confirm the last working custom table survives. Record and play a graded clip. Verify the gallery button opens an external app and returns to the camera with Back.
 9. Start at 1080p 60. Select 4K 60 and check for an exact match or an explicit choice. With Looks off, test 4K60, 8K30 and HDR independently. Check the active lens, decoded file dimensions, frame rate and HLG tag. Verify a rejected mode leaves the app usable.

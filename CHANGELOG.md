@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13
+
+- Added one gentle tap when the horizon or overhead bubble settles at level. The cue stays quiet during recording and capture.
+- Added a live mono microphone meter with a peak marker and color warnings during video recording with sound.
+- Both indicators have separate controls in Settings. Microphone recording remains off by default.
+
 ## 0.12
 
 Neko reported that the Galaxy S26 Ultra picker only offered 12M.
