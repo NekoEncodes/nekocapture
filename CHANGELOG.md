@@ -2,6 +2,8 @@
 
 ## 0.13
 
+[First GitHub release](https://github.com/NekoEncodes/nekocapture/releases/tag/v0.13) · The signed APK matches the original 0.13 download.
+
 - Added one gentle tap when the horizon or overhead bubble settles at level. The cue stays quiet during recording and capture.
 - Added a live mono microphone meter with a peak marker and color warnings during video recording with sound.
 - Both indicators have separate controls in Settings. Microphone recording remains off by default.
