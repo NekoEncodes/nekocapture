@@ -103,17 +103,7 @@ jobs:
               touch(360,1350)
               time.sleep(5)
               shot('photo')
-              assert tap('^Settings
-          PY
-      - if: always()
-        run: adb logcat -d -s AndroidRuntime:E NekoRaw:W DngCreator:V DngCreator_JNI:V | tail -80 || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: neko-screens-${{ matrix.camera }}
-          path: screens/*.png
-          retention-days: 2
-)
+              assert tap('^Settings$')
               adb('shell','input','swipe',360,1110,360,400,450)
               time.sleep(1)
               shot('settings')
