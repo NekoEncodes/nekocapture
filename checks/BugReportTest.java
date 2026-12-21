@@ -5,18 +5,18 @@ import java.net.URLDecoder;
 
 public final class BugReportTest {
     public static void main(String[] args) throws Exception {
-        String version="0.8", optional="SM-Example & Android 17\nPhoto · Main + 1× #test?size=12";
+        String version="0.14-beta", optional="SM-Example & Android 17\nPhoto · Main + 1× #test?size=12";
         for (String details:new String[]{"",optional}) {
-            URI url=URI.create(BugReport.link(version,details));
-            if (!"https".equals(url.getScheme()) || !"github.com".equals(url.getHost()) ||
-                    !"/NekoEncodes/nekocapture/issues/new".equals(url.getPath()) || url.getFragment()!=null)
-                throw new AssertionError("Wrong issue destination");
-            String[] params=url.getRawQuery().split("&");
-            if (params.length!=2 || !params[1].startsWith("body=")) throw new AssertionError("Bad query");
-            String body=URLDecoder.decode(params[1].substring(5),"UTF-8");
-            if (!body.contains("nekoCapture "+version) || !body.contains("Steps to reproduce") ||
-                    body.contains(optional)!=!details.isEmpty()) throw new AssertionError("Unexpected details");
+            URI uri=URI.create(BugReport.link(version,details));
+            if (!"https".equals(uri.getScheme()) || !"nekocapture-reports.mildladle128.chatgpt.site".equals(uri.getHost()) ||
+                    !"/".equals(uri.getPath()) || uri.getRawQuery()!=null)
+                throw new AssertionError("Wrong destination");
+            String[] values=uri.getRawFragment().split("&");
+            if (!values[0].equals("v="+version) || values.length!=(details.isEmpty()?1:2))
+                throw new AssertionError("Unexpected fields");
+            if (!details.isEmpty() && !URLDecoder.decode(values[1],"UTF-8").equals("setup="+details))
+                throw new AssertionError("Failed optional details round trip");
         }
-        System.out.println("Issue destination, encoding and opt-in checks passed");
+        System.out.println("Report privacy and encoding checks passed");
     }
 }

@@ -1580,19 +1580,19 @@ public class CameraActivity extends Activity {
         include.setChecked(false);
         new android.app.AlertDialog.Builder(this)
             .setTitle("Report a bug")
-            .setMessage("Open a draft on GitHub for nekoCapture "+appVersion+
-                    ". Add what happened and review it before posting. Submitted issues are public. No photos or logs are attached.")
+            .setMessage("Review a Discord report for nekoCapture "+appVersion+
+                    ". Your browser opens a form. Describe the problem there. Only tap Send if you want the Discord channel to receive your report. No photos or logs are attached.")
             .setView(include)
             .setNegativeButton("Cancel",null)
-            .setPositiveButton("Open GitHub",(dialog,which) -> {
+            .setPositiveButton("Review report",(dialog,which) -> {
                 String url=BugReport.link(appVersion,include.isChecked()?details:"");
                 try {
                     startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));
                 } catch (android.content.ActivityNotFoundException | SecurityException missing) {
                     new android.app.AlertDialog.Builder(this).setTitle("No browser available")
-                        .setMessage(BugReport.NEW_ISSUE)
+                        .setMessage(BugReport.FORM)
                         .setPositiveButton("Copy link",(d,i) -> getSystemService(android.content.ClipboardManager.class)
-                            .setPrimaryClip(android.content.ClipData.newPlainText("nekoCapture issues",url)))
+                            .setPrimaryClip(android.content.ClipData.newPlainText("nekoCapture report",BugReport.FORM)))
                         .setNegativeButton("Close",null).show();
                 }
             }).show();
