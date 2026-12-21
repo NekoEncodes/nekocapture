@@ -2,7 +2,7 @@ name: Capture Android screens
 on:
   workflow_dispatch:
   push:
-    branches: ['release/nekocapture-*']
+    branches: ['release/nekocapture-*', 'preview/discord-reports']
     paths: ['downloads/*.apk', '.github/workflows/screens.yml']
 permissions:
   contents: read
@@ -11,13 +11,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        camera: [virtualscene, emulated]
+        camera: [virtualscene]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle assembleDebug
       - name: Launch Android and capture the UI
         run: |
           set -eu
@@ -48,9 +52,9 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell am force-stop com.google.android.apps.nexuslauncher
-          apk=$(find downloads -maxdepth 1 -name 'nekoCapture-[0-9]*.apk' | sort -V | tail -1)
+          apk=app/build/outputs/apk/debug/app-debug.apk
           adb install -g "$apk"
-          adb shell am start -W -n com.fastcapnow.app/.CameraActivity
+          adb shell am start -W -n com.fastcapnow.app.discordpreview/com.fastcapnow.app.CameraActivity
           sleep 6
           python3 - <<'PY'
           import subprocess as sp, time, re, xml.etree.ElementTree as ET
@@ -91,7 +95,7 @@ jobs:
               adb('shell','input','tap',x,y)
               time.sleep(2)
           def ensure():
-              adb('shell','am','start','-W','-n','com.fastcapnow.app/.CameraActivity')
+              adb('shell','am','start','-W','-n','com.fastcapnow.app.discordpreview/com.fastcapnow.app.CameraActivity')
               time.sleep(3)
           sound=tap('Record microphone audio')
           if tap('^apply$' if sound else 'keep current|apply'):
@@ -99,46 +103,12 @@ jobs:
               touch(360,1350)
               time.sleep(5)
               shot('photo')
-              touch(360,96)
-              assert tap('^Dusk$'), 'LUT preset missing'
-              shot('looks')
-              assert tap('^Mono$'), 'Mono missing'
-              shot('mono')
-              hold_preview=sp.Popen(['adb','shell','input','swipe','360','550','360','550','4000'])
+              assert tap('^Settings$')
+              adb('shell','input','swipe',360,1110,360,400,450)
               time.sleep(1)
-              open('screens/original.png','wb').write(adb('exec-out','screencap','-p'))
-              hold_preview.wait(timeout=15)
-              back()
-              time.sleep(2)
-              touch(360,178)
-              shot('sizes')
-              back()
-              time.sleep(2)
-              adb('shell','settings','put','secure','long_press_timeout',400)
-              def hold():
-                  adb('shell','input','touchscreen','swipe',360,1350,360,1350,1600)
-                  open('screens/raw.png','wb').write(adb('exec-out','screencap','-p'))
-                  time.sleep(4)
-              hold()
-              adb('shell','uiautomator','dump','/sdcard/window.xml')
-              if b'RAW + JPEG unavailable' not in adb('exec-out','cat','/sdcard/window.xml'):
-                  hold()
-              sp.run(['adb','shell','ls','/sdcard/Android/data/com.fastcapnow.app/files/Pictures/'],timeout=15)
-              back()
-              ensure()
-              if tap('Video mode'):
-                  time.sleep(4)
-                  shot('video')
-                  if tap('Start recording'):
-                      shot('mic')
-                      tap('Stop recording')
-                      time.sleep(3)
-                      sp.run(['adb','shell','ls','/sdcard/Android/data/com.fastcapnow.app/files/Movies/'],timeout=15)
-                  tap('Photo mode')
-                  time.sleep(2)
-              touch(110,1350)
-              # Check the receiving activity without collecting any third-party gallery screens.
-              print(adb('shell','dumpsys','activity','activities').decode().split('mResumedActivity')[-1][:160])
+              shot('settings')
+              assert tap('Report a bug')
+              shot('report')
           else:
               shot('startup')
           PY
