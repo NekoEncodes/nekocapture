@@ -1,0 +1,56 @@
+name: Publish verified nekoCapture 0.13
+on:
+  push:
+    branches: ['publish/neko-0.13']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'NekoEncodes/nekocapture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e21fc46681938a719e5e3571016f0f9d2f02312d
+          persist-credentials: false
+      - name: Check original build, publish and verify download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=NekoEncodes/nekocapture
+          target=e21fc46681938a719e5e3571016f0f9d2f02312d
+          file=nekoCapture-0.13.apk
+          checksum=866e7c9ace20ae1cc7362b7ebb0505a2aed5dc5e6f941adbe9ca77752118a274
+          test "$(git rev-parse HEAD)" = "$target"
+          test "$(gh api repos/$repo/commits/main --jq .sha)" = "$target"
+          test "$(gh api repos/$repo/releases --jq length)" = 0
+          git ls-remote --tags origin > "$RUNNER_TEMP/tags"
+          cat "$RUNNER_TEMP/tags"
+          if grep -q 'refs/tags/v0.13$' "$RUNNER_TEMP/tags"; then exit 1; fi
+          echo "$checksum  downloads/$file" | sha256sum -c -
+          unzip -tq "downloads/$file"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          **First public release · Android 9+ · Signed test build**
+
+          nekoCapture is an offline camera for close-ups and low-light video. No ads, tracking or internet permission.
+
+          **Install** — Download **nekoCapture-0.13.apk** under Assets. Open it and choose Install or Update. You can update earlier nekoCapture builds without uninstalling. If you already have 0.13, you’re up to date.
+
+          - Slide the lightning bolt to adjust the light. Tap the shutter for JPEG or hold for RAW + JPEG.
+          - Pinch to zoom and preview color presets or custom 3D LUTs in Looks.
+          - Feel a gentle tap when the camera levels out. Turn on Microphone in Video settings to see audio peaks while recording.
+
+          Lens access, photo sizes, RAW, light levels and video modes depend on your device. Audio recording is off by default.
+
+          [Guide and screenshots](https://github.com/NekoEncodes/nekocapture/blob/v0.13/GUIDE.md) · [Changelog](https://github.com/NekoEncodes/nekocapture/blob/v0.13/CHANGELOG.md) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+
+          **APK SHA-256**
+
+          `866e7c9ace20ae1cc7362b7ebb0505a2aed5dc5e6f941adbe9ca77752118a274`
+          NOTES
+          gh release create v0.13 "downloads/$file" --repo "$repo" --target "$target" --title "nekoCapture 0.13" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          gh release download v0.13 --repo "$repo" --pattern "$file" --dir "$RUNNER_TEMP"
+          echo "$checksum  $RUNNER_TEMP/$file" | sha256sum -c -
+          gh release view v0.13 --repo "$repo" --json url,isDraft,isPrerelease,tagName

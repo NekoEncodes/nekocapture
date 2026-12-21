@@ -20,6 +20,3 @@ Android 9+ · [First release](https://github.com/NekoEncodes/nekocapture/release
 Feel a tap when the camera levels out. Turn on the microphone to see [audio levels](GUIDE.md#microphone-meter) while recording.
 
 Neko tests on a Galaxy S26 Ultra. RAW, light levels, lenses and video modes vary by phone.
-
-
-[0.14 beta](https://github.com/NekoEncodes/nekocapture/releases/download/v0.14-beta/nekoCapture-0.14-beta.apk) installs alongside 0.13 and uses separate app storage. Keep 0.13 installed to preserve its files.
