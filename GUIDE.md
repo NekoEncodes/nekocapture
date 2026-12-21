@@ -1,10 +1,10 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.13](downloads/nekoCapture-0.13.apk?raw=true) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
+[Back to the app](readme.md) · [Download 0.13](https://github.com/NekoEncodes/nekocapture/releases/download/v0.13/nekoCapture-0.13.apk) · [Report a bug](https://github.com/NekoEncodes/nekocapture/issues/new?template=bug_report.md)
 
 ## Install or update
 
-Open the APK and choose Install or Update. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
+Download **nekoCapture-0.13.apk** under Assets on the [first release page](https://github.com/NekoEncodes/nekocapture/releases/tag/v0.13). Open it and choose Install or Update. If you already installed 0.13 from this repository, you have the same build. Grant camera access. Audio is off by default. To record sound, switch to Video, open Settings and turn on Microphone. Declining that permission leaves silent recording available.
 
 The 0.13 download uses the same package and signing certificate as the earlier 0.1 through 0.12 downloads. Back up your media before clearing data or uninstalling. To install over an earlier build from an authorized computer, run `adb install -r nekoCapture-0.13.apk`.
 
