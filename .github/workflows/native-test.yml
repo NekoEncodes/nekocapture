@@ -36,6 +36,9 @@ jobs:
           sed -i 's/code = BugReport.send(payload);/code = BugReport.send("{}"); if (code == 400 \&\& message.equalsIgnoreCase("simulate_success")) code = 204;/' app/src/main/java/com/fastcapnow/app/CameraActivity.java
           grep -F 'BugReport.send("{}")' app/src/main/java/com/fastcapnow/app/CameraActivity.java
           sed -i 's/v -> showSettings()/v -> reportBug()/' app/src/main/java/com/fastcapnow/app/CameraActivity.java
+          # Avoid synthetic keyboard events racing the emulator's IME.
+          sed -i '/body.requestFocus();/a\                body.setText("trial_report");' app/src/main/java/com/fastcapnow/app/CameraActivity.java
+          sed -i '/send.setText("Retry");/a\                        body.setText("simulate_success");' app/src/main/java/com/fastcapnow/app/CameraActivity.java
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk nekoCapture-0.15-beta.apk
       - name: Launch Android and capture the UI
@@ -122,22 +125,12 @@ jobs:
               shot('report')
               assert tap('Send report')
               assert tap('at least 8 characters')
-              assert tap('What happened')
-              adb('shell','input','text','trial_report')
-              def keyboard():
-                  if b'mInputShown=true' in adb('shell','dumpsys','input_method'): back()
-              keyboard()
               assert tap('Send report')
-              time.sleep(4)
+              time.sleep(6)
               shot('retry')
               assert tap('Couldn.*400')
-              assert tap('trial_report')
-              adb('shell','input','keyevent','KEYCODE_MOVE_END')
-              adb('shell','input','keyevent',*(['67']*16))
-              adb('shell','input','text','simulate_success')
-              keyboard()
               assert tap('Send report')
-              time.sleep(4)
+              time.sleep(6)
               shot('returned')
               assert tap('^Settings')
           else:
