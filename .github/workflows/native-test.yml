@@ -124,7 +124,9 @@ jobs:
                   if b'Photo settings' in adb('exec-out','cat','/sdcard/window.xml'): break
               else:
                   assert tap('^Settings$')
-              adb('shell','input','swipe',360,1110,360,400,450)
+              for _ in range(3):
+                  adb('shell','input','swipe',360,1390,360,680,320)
+                  time.sleep(1)
               time.sleep(2)
               shot('settings')
               assert tap('Report a bug')
