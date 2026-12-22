@@ -4,7 +4,7 @@ about: Tell us what went wrong in nekoCapture.
 title: "[Bug] "
 ---
 
-<!-- 0.13 opens GitHub Issues. This issue will be public. To send a report to the Discord channel instead, use https://nekocapture-reports.mildladle128.chatgpt.site/ . Remove private details from text and screenshots. -->
+<!-- 0.15 beta sends reports in-app. 0.14 beta uses a browser. 0.13 opens GitHub Issues. This issue will be public. To send a report to the Discord channel instead, use https://nekocapture-reports.mildladle128.chatgpt.site/ . Remove private details from text and screenshots. -->
 
 ## What happened?
 
@@ -16,6 +16,8 @@ title: "[Bug] "
 ## What did you expect?
 
 ## Setup
+
+- For reporting issues, include the error text and whether your draft stayed open. Never paste webhook URLs or credentials.
 
 - nekoCapture version and download source (GitHub Release, repository download or local build)
 - If you retested a fix, which version did you try and what changed?

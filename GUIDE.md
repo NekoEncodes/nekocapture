@@ -1,8 +1,10 @@
 # nekoCapture guide
 
-[Back to the app](readme.md) · [Download 0.13](https://github.com/NekoEncodes/nekocapture/releases/download/v0.13/nekoCapture-0.13.apk) · [Report a bug](https://nekocapture-reports.mildladle128.chatgpt.site/)
+[Back to the app](readme.md) · [Download 0.15 beta](https://github.com/NekoEncodes/nekocapture/releases/download/v0.15-beta/nekoCapture-0.15-beta.apk) · [Report a bug](https://nekocapture-reports.mildladle128.chatgpt.site/)
 
 ## Install or update
+
+**[0.15 beta APK](https://github.com/NekoEncodes/nekocapture/releases/download/v0.15-beta/nekoCapture-0.15-beta.apk)** opens reports inside the camera. It installs as **nekoCapture 0.15 β**, with its own settings and files. Keep older versions installed until you have backed up your photos and videos. Verify the download against the [SHA-256 in the changelog](CHANGELOG.md).
 
 **[0.14 beta APK](https://github.com/NekoEncodes/nekocapture/releases/download/v0.14-beta/nekoCapture-0.14-beta.apk)** adds Discord reporting in Settings. Install it alongside 0.13. The two apps have separate settings and app folders. Back up your photos and videos before removing either app.
 
@@ -25,7 +27,7 @@ Run `apksigner verify --print-certs nekoCapture-0.13.apk` with Android SDK Build
 
 </details>
 
-Screenshots show the Android 15 emulator. The successful RAW example is from 0.11. The viewfinder and video screens show 0.13. The remaining screens show 0.12. Your phone may offer more lenses, flash controls and resolutions.
+Screenshots show the Android 15 emulator. The successful RAW example is from 0.11. The viewfinder and video screens show 0.13. The report popup shows 0.15 beta. The remaining screens show 0.12. Your phone may offer more lenses, flash controls and resolutions.
 
 ## First launch
 
@@ -190,7 +192,7 @@ On Android 10+ the app checks the [system thermal status](https://developer.andr
 
 ## Privacy and files
 
-The [manifest](app/src/main/AndroidManifest.xml) declares camera and optional microphone access. No internet permission, ads, accounts, analytics, cloud upload or third-party runtime SDKs. Android backup is disabled.
+The [0.15 beta manifest](app/src/main/AndroidManifest.xml) declares camera, microphone and internet permissions. Microphone use is optional. Only tapping **Send** starts a network request for a report. Versions 0.13 and 0.14 use external apps for reports and have no internet permission. No ads, analytics or automatic uploads. Android backup is disabled.
 
 | Save location | Behavior |
 | --- | --- |
@@ -198,28 +200,26 @@ The [manifest](app/src/main/AndroidManifest.xml) declares camera and optional mi
 | Gallery | Android 10+. Exports to Pictures/nekoCapture and Movies/nekoCapture. System gallery backup preferences apply. |
 | Choose a folder | Grant access through the Android picker. Select a local folder to stay offline. A cloud-backed provider can sync files independently. |
 
-The app stages captures locally. Exports can temporarily require space for two copies. The free-space display and time estimate refer to local storage. The app checks exported length before deleting its staging copy. If export fails, look for the original in the app folder. Wait for the save result before removing an external drive. Copy app files using an authorized ADB connection.
+The app stages captures locally. Exports can temporarily require space for two copies. The free-space display and time estimate refer to local storage. The app checks exported length before deleting its staging copy. If export fails, look for the original in the app folder. Wait for the save result before removing an external drive. For 0.15 beta, copy app files using an authorized ADB connection. For 0.14 beta replace `com.fastcapnow.app.inappbeta` with `com.fastcapnow.app.discordpreview`. For 0.13 use `com.fastcapnow.app`.
 
 ```sh
-adb pull /sdcard/Android/data/com.fastcapnow.app.discordpreview/files/Pictures/ ./nekoCapture-photos/
-adb pull /sdcard/Android/data/com.fastcapnow.app.discordpreview/files/Movies/ ./nekoCapture-videos/
+adb pull /sdcard/Android/data/com.fastcapnow.app.inappbeta/files/Pictures/ ./nekoCapture-photos/
+adb pull /sdcard/Android/data/com.fastcapnow.app.inappbeta/files/Movies/ ./nekoCapture-videos/
 ```
 
 ## Report a bug
 
-Open the [Discord report form](https://nekocapture-reports.mildladle128.chatgpt.site/) in your browser. Anyone with the link can submit a report without an account. The button inside 0.13 still opens GitHub.
+In **0.15 beta**, tap **Settings → Report a bug**. Pick a category and describe what happened in 8 to 1,200 characters. Check **Include device & camera settings** to preview optional details.
 
-[0.14 beta](https://github.com/NekoEncodes/nekocapture/releases/download/v0.14-beta/nekoCapture-0.14-beta.apk) installs alongside 0.13 and uses separate app storage. Keep 0.13 installed to preserve its files.
+<img src="screenshots/native-report.webp" width="270" alt="Report popup inside the camera on Android 15"> <img src="screenshots/native-details.webp" width="270" alt="Optional device and camera details visible before sending">
 
-In the beta, tap **Settings → Report a bug**. Leave the checkbox off unless you want to include the device and camera settings shown. Tap **Review report** to open the form. Choose a category, explain what happened and tap **Send to Discord**. You can remove settings before sending. No photos or logs are attached.
+Tap **Send** to share the category, message, app version and any selected details with the nekoCapture Discord channel. Keep private information out. No photos or logs are attached. After confirmation, the popup closes and the camera shows **Report sent. Thanks!** If delivery fails, keep the popup open to retry. Cancel discards the draft.
 
-People in the Discord channel can read your report. Leave out private details. The form allows 1,200 characters and limits submissions to three per IP address (or browser session if the address is unavailable) and 30 total per ten-minute window. If you hit the limit, save your draft and try later.
-
-<img src="screenshots/report.webp" width="280" alt="Optional settings in the 0.14 beta report dialog on Android 15">
+The relay allows three attempts per IP address or fallback session and 30 total per ten-minute window. **0.14 beta** opens the [web form](https://nekocapture-reports.mildladle128.chatgpt.site/) in a browser. **0.13** opens GitHub Issues.
 
 ## Build and check
 
-The beta APK contains only the public form URL. Configure the relay with the encrypted server secret `DISCORD_WEBHOOK` and a D1 binding named `DB`. Apply the migration under `relay/drizzle`. Never put the secret in Android resources, Gradle or source control. Use Node 24 in `relay` and run `node test.mjs` to exercise simulated delivery and rate limits.
+The beta APK contains the public relay address. The webhook stays on the server. Configure the relay with the encrypted server secret `DISCORD_WEBHOOK` and a D1 binding named `DB`. Apply the migration under `relay/drizzle`. Never put the secret in Android resources, Gradle or source control. Use Node 24 in `relay` and run `node test.mjs` to exercise simulated delivery and rate limits.
 
 Use JDK 17, Android SDK 35 and Gradle 8.11.1. From the repository root run
 
@@ -236,9 +236,11 @@ The output is `app/build/outputs/apk/debug/app-debug.apk`. The [Android APK work
 
 ### Release checklist
 
-For each update, review every Markdown file, including the issue template. Update the download, version, checksum, changelog and instructions together. The **Capture Android screens** workflow runs when an APK changes on a `release/nekocapture-*` branch. You can also run it manually in Actions. Check the captured images, refresh the README and this guide, then verify the links on the default branch. Use an actual flash-equipped phone to test light timing.
+For each update, review every Markdown file, including the issue template. Update the download, version, checksum, changelog and instructions together. The **Capture Android screens** workflow runs for app and workflow changes on `preview/in-app-reports`. You can also run it manually in Actions. Check the captured images, refresh the README and this guide, then verify the links on the default branch. Use an actual flash-equipped phone to test light timing.
 
 ## Device test checklist
+
+Open a draft with and without device settings. Confirm that an empty message stays open. Check that offline submission keeps the draft and a confirmed report returns to the camera.
 
 Neko tests nekoCapture on a Galaxy S26 Ultra. Those tests uncovered the 4K 60 downgrade and the 1× RAW + JPEG issue. The S26+ is also a target device.
 
