@@ -1,0 +1,45 @@
+name: Publish nekoCapture 0.15 beta
+on:
+  push:
+    branches: ['publish/neko-0.15-beta']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'NekoEncodes/nekocapture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Publish and verify the tested beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code f7b471720d0453e6e8e602cd9b043fb95ff4a05b HEAD -- app
+          git ls-files | grep -i '\.md$'
+          test "$(git ls-files | grep -ic '\.md$')" = 4
+          file=nekoCapture-0.15-beta.apk
+          checksum=a8908607cbbce31b4b2a22fe90f158140f08771c2b00bb8709e22d541de0f8bd
+          echo "$checksum  downloads/$file" | sha256sum -c -
+          unzip -tq "downloads/$file"
+          gh release view v0.13 --json tagName
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          **Android 9+ · Separate beta installation**
+
+          In **Settings → Report a bug**, choose a category, describe the problem and tap **Send**. The popup closes after Discord confirms delivery. If a report fails, retry without retyping.
+
+          Device details are off by default. The camera works offline. This version adds internet permission to send reports directly to the relay. No photos or logs are attached.
+
+          Download **nekoCapture-0.15-beta.apk** below. The new app uses its own package and signing key. Keep older versions installed until you have backed up their files.
+
+          [Guide](https://github.com/NekoEncodes/nekocapture/blob/v0.15-beta/GUIDE.md) · [Changelog](https://github.com/NekoEncodes/nekocapture/blob/v0.15-beta/CHANGELOG.md)
+          NOTES
+          printf '\nSHA-256 `%s`\n' "$checksum" >> "$RUNNER_TEMP/notes.md"
+          gh release create v0.15-beta "downloads/$file" --target "$GITHUB_SHA" --prerelease --title 'nekoCapture 0.15 beta · In-app reports' --notes-file "$RUNNER_TEMP/notes.md"
+          gh release download v0.15-beta --pattern "$file" --dir "$RUNNER_TEMP"
+          echo "$checksum  $RUNNER_TEMP/$file" | sha256sum -c -
+          gh release view v0.15-beta --json url,tagName,isDraft,isPrerelease

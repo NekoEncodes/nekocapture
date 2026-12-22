@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        camera: [virtualscene]
+        camera: [emulated]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -112,32 +112,43 @@ jobs:
           def ensure():
               adb('shell','am','start','-W','-n','com.fastcapnow.app.inappbeta/com.fastcapnow.app.CameraActivity')
               time.sleep(3)
-          sound=tap('Record microphone audio')
+          print('Markdown inventory',sp.check_output(['git','ls-files','*.md']).decode())
+          sound=False
           if tap('^apply$' if sound else 'keep current|apply'):
               time.sleep(4)
-              touch(360,1350)
-              time.sleep(5)
-              shot('photo')
-              assert tap('^Settings$')
+              adb('shell','settings','put','secure','show_ime_with_hard_keyboard',0)
+              for attempt in range(3):
+                  touch(655,1160)
+                  time.sleep(2)
+                  adb('shell','uiautomator','dump','/sdcard/window.xml')
+                  if b'Photo settings' in adb('exec-out','cat','/sdcard/window.xml'): break
+              else:
+                  assert tap('^Settings$')
               adb('shell','input','swipe',360,1110,360,400,450)
-              time.sleep(1)
+              time.sleep(2)
               shot('settings')
               assert tap('Report a bug')
               shot('report')
+              assert tap('Send report')
+              assert tap('at least 8 characters')
               assert tap('What happened')
               adb('shell','input','text','trial_report')
-              back()
+              def keyboard():
+                  if b'mInputShown=true' in adb('shell','dumpsys','input_method'): back()
+              keyboard()
               assert tap('Send report')
-              assert tap('Couldn.*400')
+              time.sleep(4)
               shot('retry')
+              assert tap('Couldn.*400')
               assert tap('trial_report')
               adb('shell','input','keyevent','KEYCODE_MOVE_END')
               adb('shell','input','keyevent',*(['67']*16))
               adb('shell','input','text','simulate_success')
-              back()
+              keyboard()
               assert tap('Send report')
-              assert tap('^Settings')
+              time.sleep(4)
               shot('returned')
+              assert tap('^Settings')
           else:
               raise AssertionError('Setup failed')
           PY

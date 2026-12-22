@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.15 beta](https://github.com/NekoEncodes/nekocapture/releases/tag/v0.15-beta) · In-app reports
+
+- Replaced the browser handoff with one popup. Choose a category, describe the problem and tap **Send**. The popup closes after confirmation.
+- Shortened the wording and made device and camera settings optional. If delivery fails, your draft stays in the popup.
+- Added internet permission for sending reports. Taking photos and recording video still work offline.
+- This beta has a separate app ID and signing key. Keep older installations until you have backed up their files.
+
+[Download the APK](https://github.com/NekoEncodes/nekocapture/releases/download/v0.15-beta/nekoCapture-0.15-beta.apk) · SHA-256 `a8908607cbbce31b4b2a22fe90f158140f08771c2b00bb8709e22d541de0f8bd`
+
 ## [0.14 beta](https://github.com/NekoEncodes/nekocapture/releases/tag/v0.14-beta) · Discord reports
 
 - **Settings → Report a bug** now opens a browser form that sends to Discord after review. No GitHub account is required.

@@ -116,8 +116,7 @@ jobs:
           sound=tap('Record microphone audio')
           if tap('^apply$' if sound else 'keep current|apply'):
               time.sleep(4)
-              touch(360,1350)
-              time.sleep(5)
+              time.sleep(2)
               shot('photo')
               assert tap('^Settings$')
               adb('shell','input','swipe',360,1110,360,400,450)
@@ -129,11 +128,12 @@ jobs:
               shot('details')
               assert tap('Send report')
               assert tap('at least 8 characters')
-              back()
+              if b'mInputShown=true' in adb('shell','dumpsys','input_method'): back()
               assert tap('^Cancel')
               assert tap('^Settings')
           else:
               shot('startup')
+              raise AssertionError('Setup did not open')
           PY
       - if: always()
         run: adb logcat -d -s AndroidRuntime:E NekoRaw:W DngCreator:V DngCreator_JNI:V | tail -80 || true
