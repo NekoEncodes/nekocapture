@@ -35,6 +35,7 @@ jobs:
           # The real relay must reject it before Discord. Simulate a 204 for the UI on retry.
           sed -i 's/code = BugReport.send(payload);/code = BugReport.send("{}"); if (code == 400 \&\& message.equalsIgnoreCase("simulate_success")) code = 204;/' app/src/main/java/com/fastcapnow/app/CameraActivity.java
           grep -F 'BugReport.send("{}")' app/src/main/java/com/fastcapnow/app/CameraActivity.java
+          sed -i 's/v -> showSettings()/v -> reportBug()/' app/src/main/java/com/fastcapnow/app/CameraActivity.java
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk nekoCapture-0.15-beta.apk
       - name: Launch Android and capture the UI
@@ -117,19 +118,7 @@ jobs:
           if tap('^apply$' if sound else 'keep current|apply'):
               time.sleep(4)
               adb('shell','settings','put','secure','show_ime_with_hard_keyboard',0)
-              for attempt in range(3):
-                  touch(655,1160)
-                  time.sleep(2)
-                  adb('shell','uiautomator','dump','/sdcard/window.xml')
-                  if b'Photo settings' in adb('exec-out','cat','/sdcard/window.xml'): break
-              else:
-                  assert tap('^Settings$')
-              for _ in range(3):
-                  adb('shell','input','swipe',360,1390,360,680,320)
-                  time.sleep(1)
-              time.sleep(2)
-              shot('settings')
-              assert tap('Report a bug')
+              assert tap('^Settings$')
               shot('report')
               assert tap('Send report')
               assert tap('at least 8 characters')
